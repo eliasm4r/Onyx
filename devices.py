@@ -1,21 +1,32 @@
 """Lecture des batteries. Chaque source renvoie des dicts :
-{k: id stable, type: ps5|ps4|xbox|headset|mouse|keyboard|earbuds|other, name, link, pct, chg, on, hours}
+{k: id stable, type: ps5|ps4|xbox|switch|headset|mouse|keyboard|earbuds|other, name, link, pct, chg, on, hours, ...}
+pct peut valoir None (appareil trouvé mais batterie illisible). Un nom ou une liaison qui commence par @ est une clé de traduction.
 Une source qui plante ne casse jamais les autres (voir scan())."""
-import ctypes, re, time, traceback, uuid
+import ctypes, json, os, re, subprocess, sys, time, traceback, uuid, zlib
 from ctypes import wintypes
 import hid
 
-LOG = []   # dernières erreurs, pour le débogage chez quelqu'un d'autre
+LOG = []   # dernières erreurs, pour le rapport de diagnostic
+HERE = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__)))
+NO_WINDOW = 0x08000000
 
 
-def dev(k, type, name, link, pct, chg, hours=None, on=True):
-    return dict(k=k, type=type, name=name, link=link, pct=max(0, min(100, int(pct))), chg=bool(chg), on=on, hours=hours)
+def dev(k, type, name, link, pct, chg, hours=None, on=True, **extra):
+    pct = None if pct is None else max(0, min(100, int(pct)))
+    return dict(k=k, type=type, name=name, link=link, pct=pct, chg=bool(chg), on=on, hours=hours, **extra)
+
+
+def _clean_mac(s):
+    s = re.sub(r'[^0-9a-fA-F]', '', s or '').lower()
+    return s if len(s) == 12 and s != '0' * 12 else None
 
 
 # ---------------------------------------------------------------- PlayStation (HID Sony)
 SONY = 0x054C
-PS5_PIDS = {0x0CE6: 'Manette DualSense', 0x0DF2: 'Manette DualSense Edge'}
-PS4_PIDS = {0x05C4: 'Manette DualShock 4', 0x09CC: 'Manette DualShock 4', 0x0BA0: 'Manette DualShock 4'}
+PS5_PIDS = {0x0CE6: '@dualsense', 0x0DF2: '@dualsense_edge'}
+PS4_PIDS = {0x05C4: '@ds4', 0x09CC: '@ds4', 0x0BA0: '@ds4'}
+PADS = {}      # clé -> (chemin HID, ps5, bluetooth) : pour leur envoyer lumière / vibrations
+_macs = {}     # chemin HID -> adresse MAC (lue une fois)
 
 
 def parse_dualsense(r):
@@ -43,6 +54,21 @@ def parse_ds4(r):
     return pct, cable, link
 
 
+def _pad_mac(h, d, ps5):
+    """MAC de la manette : même clé en USB et en Bluetooth, et deux manettes identiques ne se mélangent plus."""
+    if d['path'] in _macs:
+        return _macs[d['path']]
+    mac = _clean_mac(d['serial_number'])
+    if not mac:
+        try:   # USB : rapport feature « appairage » (DualSense 0x09, DS4 0x12), MAC en octets 1-6, petit-boutiste
+            r = h.get_feature_report(0x09 if ps5 else 0x12, 20 if ps5 else 16)
+            mac = _clean_mac(bytes(reversed(bytes(r[1:7]))).hex()) if r and len(r) >= 7 else None
+        except (OSError, ValueError):
+            mac = None
+    _macs[d['path']] = mac
+    return mac
+
+
 def read_playstation():
     out = []
     for d in hid.enumerate(SONY):
@@ -59,14 +85,165 @@ def read_playstation():
                 h.get_feature_report(0x05 if ps5 else 0x02, 41 if ps5 else 37)
                 r = h.read(78, 500)
             p = parse_dualsense(r) if ps5 else parse_ds4(r)
+            mac = _pad_mac(h, d, ps5) if p else None
         except OSError:
             p = None
         finally:
             h.close()
         if p:
             t = 'ps5' if ps5 else 'ps4'
-            n = sum(x['type'] == t for x in out)          # index plutôt que n° de série : même clé en USB et en Bluetooth
-            out.append(dev(f'{t}:{n}', t, (PS5_PIDS if ps5 else PS4_PIDS)[pid], p[2], p[0], p[1], hours=7 if ps5 else 6))
+            n = sum(x['type'] == t for x in out)
+            k = f'{t}:{mac}' if mac else f'{t}:{n}'
+            PADS[k] = (d['path'], ps5, p[2] == 'Bluetooth')
+            out.append(dev(k, t, (PS5_PIDS if ps5 else PS4_PIDS)[pid], p[2], p[0], p[1], hours=7 if ps5 else 6,
+                           legacy=f'{t}:{n}', mac=mac))
+    return out
+
+
+PLAYER_LEDS = [0, 0b00100, 0b01010, 0b10101, 0b11011]   # éteintes, joueur 1 à 4 (motif officiel)
+
+
+def dualsense_report(bt, light=None, player=None, mic=None, rumble=None, seq=0):
+    """Rapport de sortie DualSense (disposition du pilote Linux hid-playstation). light = (r, g, b)."""
+    c = bytearray(47)                                  # partie commune USB / Bluetooth
+    if rumble is not None:
+        c[0] |= 0x03                                   # vibration compatible + sélection des moteurs
+        c[2] = c[3] = rumble
+    if mic is not None:
+        c[1] |= 0x01
+        c[8] = 1 if mic else 0
+    if light is not None:
+        c[1] |= 0x04
+        c[38] |= 0x02                                  # coupe l'animation bleue de démarrage
+        c[41] = 0x02
+        c[44:47] = bytes(light)
+    if player is not None:
+        c[1] |= 0x10
+        c[43] = PLAYER_LEDS[player] | 0x20             # 0x20 : allumage immédiat
+    if not bt:
+        return bytes([0x02]) + bytes(c) + bytes(15)    # 63 octets
+    r = bytearray([0x31, (seq & 0x0F) << 4, 0x10]) + c + bytes(24) + bytes(4)
+    r[74:78] = zlib.crc32(b'\xa2' + bytes(r[:74])).to_bytes(4, 'little')
+    return bytes(r)                                    # 78 octets
+
+
+def ds4_report(bt, light=None, rumble=None):
+    c = bytearray(10)
+    if rumble is not None:
+        c[0] |= 0x01
+        c[3] = c[4] = rumble
+    if light is not None:
+        c[0] |= 0x02
+        c[5:8] = bytes(light)
+    if not bt:
+        return bytes([0x05]) + bytes(c) + bytes(21)    # 32 octets
+    r = bytearray([0x11, 0xC0, 0x00]) + c + bytes(61) + bytes(4)
+    r[74:78] = zlib.crc32(b'\xa2' + bytes(r[:74])).to_bytes(4, 'little')
+    return bytes(r)
+
+
+_seq = [0]
+
+
+def pad_send(k, **kw):
+    """Envoie lumière / LED joueur / LED micro / vibrations à une manette PlayStation. False si elle n'est pas joignable."""
+    if k not in PADS:
+        return False
+    path, ps5, bt = PADS[k]
+    if not ps5:
+        kw.pop('player', None), kw.pop('mic', None)
+    _seq[0] = (_seq[0] + 1) & 0x0F
+    rep = dualsense_report(bt, seq=_seq[0], **kw) if ps5 else ds4_report(bt, **kw)
+    h = hid.device()
+    try:
+        h.open_path(path)
+        return h.write(rep) > 0
+    except OSError:
+        LOG.append(traceback.format_exc())
+        return False
+    finally:
+        h.close()
+
+
+def pad_vibrate(k):
+    ok = pad_send(k, rumble=200)
+    time.sleep(.45)
+    pad_send(k, rumble=0)
+    return ok
+
+
+def bt_disconnect(mac):
+    """Éteint une manette Bluetooth (la déconnecte de la radio du PC, elle s'éteint d'elle-même)."""
+    if not mac:
+        return False
+    class FIND(ctypes.Structure):
+        _fields_ = [('dwSize', wintypes.DWORD)]
+    bt = ctypes.WinDLL('bthprops.cpl')
+    bt.BluetoothFindFirstRadio.restype = ctypes.c_void_p
+    bt.BluetoothFindFirstRadio.argtypes = [ctypes.POINTER(FIND), ctypes.POINTER(wintypes.HANDLE)]
+    bt.BluetoothFindRadioClose.argtypes = [ctypes.c_void_p]
+    k32 = ctypes.windll.kernel32
+    k32.DeviceIoControl.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD, ctypes.c_void_p,
+                                    wintypes.DWORD, ctypes.POINTER(wintypes.DWORD), ctypes.c_void_p]
+    radio, ok = wintypes.HANDLE(), False
+    find = bt.BluetoothFindFirstRadio(ctypes.byref(FIND(4)), ctypes.byref(radio))
+    if not find:
+        return False
+    try:
+        addr, ret = ctypes.c_ulonglong(int(mac, 16)), wintypes.DWORD()
+        ok = bool(k32.DeviceIoControl(radio, 0x41000C, ctypes.byref(addr), 8, None, 0, ctypes.byref(ret), None))   # IOCTL_BTH_DISCONNECT_DEVICE
+    finally:
+        k32.CloseHandle(radio)
+        bt.BluetoothFindRadioClose(find)
+    return ok
+
+
+# ---------------------------------------------------------------- Nintendo Switch (Pro, Joy-Con, 8BitDo en mode Switch)
+NINTENDO = 0x057E
+NS_PIDS = {0x2009: '@switch_pro', 0x2006: '@joycon_l', 0x2007: '@joycon_r'}
+NS_LEVELS = {8: 100, 6: 70, 4: 40, 2: 15, 0: 0}
+
+
+def parse_switch(r):
+    """Rapport 0x21 / 0x30 / 0x31 : quartet haut de l'octet 2 = niveau (0, 2, 4, 6, 8) + bit 0 en charge."""
+    if not r or r[0] not in (0x21, 0x30, 0x31) or len(r) < 3:
+        return None
+    b = r[2] >> 4
+    return NS_LEVELS.get(b & 0x0E, 0), bool(b & 1)
+
+
+def _ns_subcmd(h, n, cmd, *args):
+    h.write(bytes([0x01, n & 0x0F, 0x00, 0x01, 0x40, 0x40, 0x00, 0x01, 0x40, 0x40, cmd, *args]).ljust(49, b'\0'))
+
+
+def read_switch():
+    out = []
+    for d in hid.enumerate(NINTENDO):
+        if d['product_id'] not in NS_PIDS:
+            continue
+        h, p = hid.device(), None
+        try:
+            h.open_path(d['path'])
+            usb = d['interface_number'] >= 0
+            if usb:                                      # USB : poignée de main pour recevoir les rapports
+                h.write(bytes([0x80, 0x02]).ljust(64, b'\0'))
+                h.write(bytes([0x80, 0x04]).ljust(64, b'\0'))
+            end = time.time() + .35
+            while p is None and time.time() < end:
+                p = parse_switch(h.read(64, 100))
+            if p is None:                                # mode simple (0x3F) : demande le mode complet 0x30
+                _ns_subcmd(h, 1, 0x03, 0x30)
+                end = time.time() + .5
+                while p is None and time.time() < end:
+                    p = parse_switch(h.read(64, 100))
+        except OSError:
+            p = None
+        finally:
+            h.close()
+        if p:
+            mac = _clean_mac(d['serial_number'])
+            k = f'switch:{mac or d["product_id"]}'
+            out.append(dev(k, 'switch', NS_PIDS[d['product_id']], 'USB' if usb else 'Bluetooth', p[0], p[1], hours=30))
     return out
 
 
@@ -99,8 +276,76 @@ def read_hyperx():
                 h.close()
             if pct is not None and pct > 100:
                 pct = None
-            return [dev('hyperx', 'headset', 'HyperX Cloud III S', '2,4 GHz', pct or 0, chg, hours=120, on=pct is not None)]
+            return [dev('hyperx', 'headset', 'HyperX Cloud III S', '@24ghz', pct or 0, chg, hours=120, on=pct is not None,
+                        usb=(HX_VID, d['product_id']))]
     return []
+
+
+# ---------------------------------------------------------------- casques via HeadsetControl (SteelSeries, Logitech G, Corsair…)
+HC = os.path.join(HERE, 'bin', 'headsetcontrol.exe')
+
+
+def hc_run(*args, timeout=6):
+    return subprocess.run([HC, *args], capture_output=True, timeout=timeout, creationflags=NO_WINDOW)
+
+
+def parse_hc(data):
+    out = []
+    for d in data.get('devices', []):
+        try:
+            vid, pid = int(d['id_vendor'], 16), int(d['id_product'], 16)
+        except (KeyError, ValueError):
+            continue
+        if vid == HX_VID and pid in HX_PIDS:            # déjà lu par read_hyperx
+            continue
+        b = d.get('battery') or {}
+        st, level = b.get('status', ''), b.get('level', -1)
+        on = st in ('BATTERY_AVAILABLE', 'BATTERY_CHARGING')
+        tte = b.get('time_to_empty_min')
+        out.append(dev(f'hc:{vid:04x}:{pid:04x}', 'headset', d.get('device') or d.get('product') or 'Headset', '@wireless',
+                       level if on and level is not None and level >= 0 else None, st == 'BATTERY_CHARGING',
+                       hours=tte / 60 if tte and tte > 0 else None, on=on, usb=(vid, pid), hc=f'{vid:04x}:{pid:04x}',
+                       caps=d.get('capabilities_str', []), presets=list((d.get('equalizer_presets') or {}).keys())))
+    return out
+
+
+def read_headsetcontrol():
+    if not os.path.exists(HC):
+        return []
+    p = hc_run('-b', '-o', 'json')
+    return parse_hc(json.loads(p.stdout.decode('utf-8', 'replace') or '{}'))
+
+
+HC_FLAGS = {'sidetone': '-s', 'lights': '-l', 'inactive': '-i', 'eq': '-p'}
+
+
+def hc_set(hcid, what, value):
+    """Réglage d'un casque HeadsetControl ; True si le casque l'a accepté."""
+    if what not in HC_FLAGS or not os.path.exists(HC):
+        return False
+    try:
+        return hc_run('-d', hcid, HC_FLAGS[what], str(int(value))).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        LOG.append(traceback.format_exc())
+        return False
+
+
+# ---------------------------------------------------------------- casques sans fil inconnus : affichés avec leur nom
+HEADSET_WORDS = re.compile(r'headset|headphone|casque|arctis|cloud|kraken|barracuda|nari|virtuoso|void|astro|blackshark|'
+                           r'hs\d{2}|g\d{3}|inzone|stealth|nova', re.I)
+WIRELESS_WORDS = re.compile(r'wireless|sans fil|2\.4|dongle|receiver|lightspeed|hyperspeed|slipstream', re.I)
+
+
+def unknown_headsets(hid_list, known):
+    """Casques sans fil reconnus par leur nom USB mais dont aucune source ne lit la batterie."""
+    out, seen = [], set(known)
+    for d in hid_list:
+        vp, name = (d['vendor_id'], d['product_id']), (d['product_string'] or '').strip()
+        if vp in seen or not (HEADSET_WORDS.search(name) and WIRELESS_WORDS.search(name)):
+            continue
+        seen.add(vp)
+        out.append(dev(f'usb:{vp[0]:04x}:{vp[1]:04x}', 'headset', name, '@wireless', None, False, usb=vp))
+    return out
 
 
 # ---------------------------------------------------------------- Xbox (XInput)
@@ -122,7 +367,7 @@ def read_xbox():
         if _xinput.XInputGetBatteryInformation(i, 0, ctypes.byref(info)) != 0:
             continue
         if info.BatteryType in (2, 3):                 # piles alcalines / batterie NiMH (filaire ou inconnu : pas de batterie lisible)
-            out.append(dev(f'xbox:{i}', 'xbox', 'Manette Xbox', 'Sans fil', {0: 5, 1: 25, 2: 60, 3: 100}[info.BatteryLevel & 3], False, hours=30))
+            out.append(dev(f'xbox:{i}', 'xbox', '@xbox', '@wireless', {0: 5, 1: 25, 2: 60, 3: 100}[info.BatteryLevel & 3], False, hours=30))
     return out
 
 
@@ -174,7 +419,8 @@ def _prop(h, info, key):
 
 
 TYPE_WORDS = [  # premier mot trouvé dans le nom -> type
-    ('xbox', 'xbox'), ('dualsense', 'ps5'), ('dualshock', 'ps4'), ('controller', 'other'), ('manette', 'other'),
+    ('xbox', 'xbox'), ('dualsense', 'ps5'), ('dualshock', 'ps4'), ('wireless controller', 'ps4'), ('pro controller', 'switch'),
+    ('joy-con', 'switch'), ('8bitdo', 'switch'), ('controller', 'other'), ('manette', 'other'), ('gamepad', 'other'),
     ('buds', 'earbuds'), ('airpods', 'earbuds'), ('wf-', 'earbuds'), ('ecouteur', 'earbuds'), ('écouteur', 'earbuds'), ('earbud', 'earbuds'),
     ('mouse', 'mouse'), ('souris', 'mouse'), ('mx master', 'mouse'), ('mx anywhere', 'mouse'),
     ('keyboard', 'keyboard'), ('clavier', 'keyboard'), ('keys', 'keyboard'),
@@ -211,7 +457,7 @@ def read_bluetooth():
                 pct = _prop(h, info, KEY_BATTERY)
                 if pct is None:
                     continue
-                name = SUFFIXES.sub('', (_prop(h, info, KEY_NAME) or 'Appareil Bluetooth').strip())
+                name = SUFFIXES.sub('', (_prop(h, info, KEY_NAME) or '@bt_device').strip())
                 cid = _prop(h, info, KEY_CONTAINER) or name.encode()
                 prev = found.get(cid)
                 if not prev or len(name) < len(prev['name']):   # plusieurs profils pour un même appareil : nom le plus court
@@ -253,7 +499,7 @@ def _logi_identify(h, idx):
     feats = {f: _feature(h, idx, f) for f in (0x0005, 0x1004, 0x1000, 0x1001)}
     if not any(feats[f] for f in (0x1004, 0x1000, 0x1001)):
         return None
-    name, kind = 'Appareil Logitech', 'other'
+    name, kind = '@logi_device', 'other'
     if feats[0x0005]:
         n = _hidpp(h, idx, feats[0x0005], 0)
         chars = b''
@@ -302,7 +548,7 @@ def read_logitech():
                                        _hidpp(h, idx, f[0x1000], 0) if f[0x1000] and not f[0x1004] else None,
                                        _hidpp(h, idx, f[0x1001], 0) if f[0x1001] and not (f[0x1004] or f[0x1000]) else None)
                 if b:
-                    out.append(dev(f'logi:{name}:{idx}', kind, name, 'Sans fil', b[0], b[1]))
+                    out.append(dev(f'logi:{name}:{idx}', kind, name, '@wireless', b[0], b[1], usb=(LOGI, d['product_id'])))
         except OSError:
             pass
         finally:
@@ -310,33 +556,107 @@ def read_logitech():
     return out
 
 
+# ---------------------------------------------------------------- Razer sans fil (protocole des pilotes openrazer)
+RAZER = 0x1532
+_razer_cache = {}   # chemin -> id de transaction qui répond, ou None (pas de batterie) + heure du dernier essai
+
+
+def razer_report(cls, cmd, size, tid, args=b''):
+    """Rapport feature Razer de 90 octets : statut, transaction, 0, 0, 0, taille, classe, commande, args[80], crc, 0."""
+    r = bytearray(90)
+    r[1], r[5], r[6], r[7] = tid, size, cls, cmd
+    r[8:8 + len(args)] = args
+    crc = 0
+    for b in r[2:88]:
+        crc ^= b
+    r[88] = crc
+    return bytes(r)
+
+
+def parse_razer(resp):
+    """Réponse (sans l'id de rapport) -> argument 1 (0-255) ou None si la commande n'a pas réussi (statut 0x02)."""
+    return resp[9] if resp and len(resp) >= 10 and resp[0] == 0x02 else None
+
+
+def _razer_query(h, cls, cmd, tid):
+    h.send_feature_report(b'\x00' + razer_report(cls, cmd, 0x02, tid))
+    time.sleep(.06)
+    r = h.get_feature_report(0, 91)
+    return parse_razer(bytes(r[1:]) if r and len(r) == 91 else bytes(r or b''))
+
+
+def read_razer():
+    out, done = [], set()
+    for d in hid.enumerate(RAZER):
+        if d['interface_number'] not in (0, -1) or d['product_id'] in done:
+            continue
+        path = d['path']
+        tid, last = _razer_cache.get(path, (0, 0))
+        if tid is None and time.time() - last < 300:     # pas de batterie : on ne réessaie que toutes les 5 min
+            continue
+        h = hid.device()
+        try:
+            h.open_path(path)
+            for t in ([tid] if tid else (0x1F, 0x3F, 0xFF)):
+                lvl = _razer_query(h, 0x07, 0x80, t)
+                if lvl is not None:
+                    chg = _razer_query(h, 0x07, 0x84, t)
+                    _razer_cache[path] = (t, time.time())
+                    name = (d['product_string'] or 'Razer').strip()
+                    kind = 'keyboard' if re.search(r'keyboard|blackwidow|huntsman|deathstalker|ornata', name, re.I) else \
+                           'headset' if re.search(r'headset|kraken|barracuda|nari|blackshark', name, re.I) else 'mouse'
+                    out.append(dev(f'razer:{d["product_id"]:04x}', kind, name, '@wireless', round(lvl * 100 / 255), bool(chg),
+                                   usb=(RAZER, d['product_id'])))
+                    done.add(d['product_id'])
+                    break
+            else:
+                _razer_cache[path] = (None, time.time())
+        except OSError:
+            _razer_cache[path] = (None, time.time())
+        finally:
+            h.close()
+    return out
+
+
 # ---------------------------------------------------------------- tout
-SOURCES = [read_playstation, read_hyperx, read_xbox, read_logitech, read_bluetooth]
-_slow = {'t': 0, 'bt': []}
+SOURCES = [read_playstation, read_switch, read_hyperx, read_headsetcontrol, read_xbox, read_logitech, read_razer, read_bluetooth]
+EVERY = {read_bluetooth: 30, read_headsetcontrol: 5}   # Windows met la valeur Bluetooth à jour lentement ; HeadsetControl = un processus
+_slow = {}
 
 
 def scan():
     out = []
     for src in SOURCES:
-        if src is read_bluetooth:                       # Windows met cette valeur à jour lentement : 1 lecture / 30 s suffit
-            if time.time() - _slow['t'] > 30:
-                _slow['t'] = time.time()
-                try:
-                    _slow['bt'] = src()
-                except Exception:
-                    LOG.append(traceback.format_exc())
-            res = _slow['bt']
-        else:
+        t, res = _slow.get(src, (0, []))
+        if src not in EVERY or time.time() - t > EVERY[src]:
             try:
                 res = src()
             except Exception:
                 LOG.append(traceback.format_exc())
                 res = []
+            _slow[src] = (time.time(), res)
         out += res
+    try:
+        out += unknown_headsets(hid.enumerate(), {d['usb'] for d in out if d.get('usb')})
+    except Exception:
+        LOG.append(traceback.format_exc())
     del LOG[:-20]
     if any(d['type'] == 'xbox' for d in out):            # manette Xbox vue en XInput : pas de doublon Bluetooth
         out = [d for d in out if not (d['k'].startswith('bt:') and d['type'] == 'xbox')]
     return out
+
+
+def hid_summary():
+    """Liste lisible de tous les appareils HID, pour le rapport de diagnostic."""
+    seen, lines = set(), []
+    for d in hid.enumerate():
+        k = (d['vendor_id'], d['product_id'])
+        if k in seen:
+            continue
+        seen.add(k)
+        lines.append(f"{d['vendor_id']:04x}:{d['product_id']:04x}  if{d['interface_number']}  page {d['usage_page']:04x}  "
+                     f"{d['manufacturer_string'] or ''} {d['product_string'] or ''}".rstrip())
+    return lines
 
 
 def self_test():
@@ -362,9 +682,52 @@ def self_test():
     assert parse_logi_battery({}, reply_1001=bytes([0x0F, 0xA0, 0x00])) == (83, False)   # 4000 mV
     assert bt_type('WH-1000XM4 Hands-Free', None) == 'headset'
     assert bt_type('MX Master 3', None) == 'mouse'
+    assert bt_type('Pro Controller', None) == 'switch'
     assert bt_type('Truc', 0x240404) == 'headset'          # classe audio
     assert bt_type('Truc', 0x000580) == 'mouse'            # périphérique pointeur
     assert SUFFIXES.sub('', 'WH-1000XM4 Hands-Free AG') == 'WH-1000XM4'
+    assert dev('a', 'headset', 'n', 'l', None, False)['pct'] is None
+    assert _clean_mac('A0:AB:51:01:02:03') == 'a0ab51010203' and _clean_mac('') is None and _clean_mac('000000000000') is None
+    # sortie DualSense : tailles, drapeaux, couleur, CRC Bluetooth
+    u = dualsense_report(False, light=(1, 2, 3), player=1, mic=True)
+    assert len(u) == 63 and u[0] == 0x02 and u[2] == 0x01 | 0x04 | 0x10 and u[9] == 1 and u[45:48] == bytes([1, 2, 3]) and u[44] == 0b00100 | 0x20
+    bt = dualsense_report(True, light=(9, 8, 7), seq=3)
+    assert len(bt) == 78 and bt[0] == 0x31 and bt[1] == 0x30 and bt[2] == 0x10 and bt[47:50] == bytes([9, 8, 7])
+    assert int.from_bytes(bt[74:], 'little') == zlib.crc32(b'\xa2' + bt[:74])
+    assert dualsense_report(False, rumble=200)[1] == 0x03 and dualsense_report(False, rumble=200)[3:5] == bytes([200, 200])
+    d4 = ds4_report(False, light=(5, 6, 7), rumble=0)
+    assert len(d4) == 32 and d4[0] == 0x05 and d4[1] == 0x03 and d4[6:9] == bytes([5, 6, 7])
+    d4b = ds4_report(True, light=(5, 6, 7))
+    assert len(d4b) == 78 and d4b[:2] == bytes([0x11, 0xC0]) and d4b[3] == 0x02 and d4b[8:11] == bytes([5, 6, 7])
+    assert int.from_bytes(d4b[74:], 'little') == zlib.crc32(b'\xa2' + d4b[:74])
+    # Switch
+    assert parse_switch([0x30, 0, 0x91]) == (100, True)    # 8 plein + en charge
+    assert parse_switch([0x21, 0, 0x40]) == (40, False)
+    assert parse_switch([0x3F, 0, 0]) is None
+    # Razer
+    rr = razer_report(0x07, 0x80, 0x02, 0x1F)
+    assert len(rr) == 90 and rr[1] == 0x1F and rr[6:8] == bytes([0x07, 0x80]) and rr[88] == 0x02 ^ 0x07 ^ 0x80
+    ok = bytearray(90); ok[0], ok[9] = 0x02, 255
+    assert parse_razer(bytes(ok)) == 255 and parse_razer(bytes(90)) is None
+    # HeadsetControl
+    hc = parse_hc({'devices': [
+        {'device': 'Arctis Nova 7', 'id_vendor': '0x1038', 'id_product': '0x2202', 'capabilities_str': ['sidetone', 'battery'],
+         'battery': {'status': 'BATTERY_AVAILABLE', 'level': 42, 'time_to_empty_min': 600}},
+        {'device': 'G535', 'id_vendor': '0x046d', 'id_product': '0x0ac4', 'battery': {'status': 'BATTERY_CHARGING', 'level': -1}},
+        {'device': 'Off', 'id_vendor': '0x1b1c', 'id_product': '0x0a51', 'battery': {'status': 'BATTERY_UNAVAILABLE', 'level': -1}},
+        {'device': 'HyperX', 'id_vendor': '0x03f0', 'id_product': '0x06be', 'battery': {'status': 'BATTERY_AVAILABLE', 'level': 5}}]})
+    assert [(d['name'], d['pct'], d['chg'], d['on']) for d in hc] == [('Arctis Nova 7', 42, False, True), ('G535', None, True, True), ('Off', None, False, False)]
+    assert hc[0]['hours'] == 10 and hc[0]['k'] == 'hc:1038:2202' and hc[0]['hc'] == '1038:2202' and 'sidetone' in hc[0]['caps']
+    if os.path.exists(HC):                                 # le vrai binaire, avec son appareil de test intégré
+        mock = parse_hc(json.loads(hc_run('--test-device', '-b', '-o', 'json').stdout))
+        assert mock and mock[0]['pct'] == 42 and mock[0]['on'], mock
+    # casques inconnus
+    fake = [dict(vendor_id=0x1038, product_id=0x12AD, product_string='Arctis 7 Wireless'),
+            dict(vendor_id=0x1038, product_id=0x12AD, product_string='Arctis 7 Wireless'),
+            dict(vendor_id=0x1111, product_id=1, product_string='USB Headset'),            # filaire : ignoré
+            dict(vendor_id=0x2222, product_id=2, product_string='Cloud Alpha Wireless')]
+    u = unknown_headsets(fake, {(0x2222, 2)})
+    assert [d['name'] for d in u] == ['Arctis 7 Wireless'] and u[0]['pct'] is None
     assert isinstance(scan(), list)                        # aucune source ne fait planter le scan
     print('devices ok')
 
