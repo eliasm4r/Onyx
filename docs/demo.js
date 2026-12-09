@@ -6,14 +6,10 @@
   const desk = $('desk'), fly = $('fly'), frame = $('app'), tray = $('tray'), menu = $('menu'), sub = $('sub');
   const LANGS = ['en', 'fr', 'es', 'de', 'it', 'pt'];
   const PAGE = document.documentElement.lang.slice(0, 2), BASE = PAGE === 'en' ? '' : '../', STAGE = desk.hasAttribute('data-stage');
-  // libellés des boutons sous le panneau, dans la langue de la page
+  // textes de la démo, dans la langue de la page
   const L = {
-    en: {plug: 'Plug in the DualSense', unplug: 'Unplug the DualSense', xon: 'Turn on the Xbox controller', xoff: 'Turn off the Xbox controller',
-         bon: 'Take the AirPods out', boff: 'Put the AirPods back', mon: 'Use the mouse for hours', moff: 'Stop using the mouse',
-         nodemo: 'Not in the demo: the real one asks first, then removes its settings and shortcut.'},
-    fr: {plug: 'Brancher la DualSense', unplug: 'Débrancher la DualSense', xon: 'Allumer la manette Xbox', xoff: 'Éteindre la manette Xbox',
-         bon: 'Sortir les AirPods', boff: 'Ranger les AirPods', mon: 'Utiliser la souris des heures', moff: 'Lâcher la souris',
-         nodemo: 'Pas dans la démo : le vrai demande d\'abord, puis retire ses réglages et son raccourci.'},
+    en: {nodemo: 'Not in the demo: the real one asks first, then removes its settings and shortcut.'},
+    fr: {nodemo: 'Pas dans la démo : le vrai demande d\'abord, puis retire ses réglages et son raccourci.'},
   }[PAGE] || {};
   const PREFS = {notify_low: true, notify_critical: true, notify_full: true, notify_connect: true, low: 20, critical: 10,
                  game_mode: true, red_dot: true, spin: true, theme: 'dark', light_battery: false, auto_update: true, show_off: true};
@@ -28,7 +24,7 @@
   ];
   const st = {lang: LANGS.includes(PAGE) ? PAGE : 'en',
               prefs: {...PREFS}, colors: {}, names: {}, lights: {}, hidden: {}, autostart: true, welcome: !STAGE};
-  let I18N = null, win = null, ready = false, visible = false, pinned = false, quit = false, notified = {};
+  let I18N = null, win = null, ready = false, visible = false, pinned = false, quit = false;
 
   const T = (k, v = {}) => (!I18N ? k : (I18N[st.lang] || {})[k] ?? I18N.en[k] ?? k).replace(/\{(\w+)\}/g, (_, x) => v[x]);
   const tr = s => typeof s === 'string' && s.startsWith('@') ? T(s.slice(1)) : s;
@@ -58,7 +54,7 @@
     finish(auto) { st.autostart = !!auto; st.welcome = false; hide(); js('setWelcome', false); toast(T('n_tray')); },
     set_color(k, c) { st.colors[k] = c; },
     set_pref(name, v) { if (name === 'autostart') st.autostart = !!v; else if (name in PREFS) st.prefs[name] = typeof PREFS[name] === 'number' ? Number(v) : v; pushState(); push(); },
-    set_lang(c) { if (LANGS.includes(c)) { st.lang = c; $('tLang').value = c; pushState(); push(); } },
+    set_lang(c) { if (LANGS.includes(c)) { st.lang = c; pushState(); push(); } },
     rename(k, n) { n = (n || '').trim().slice(0, 40); if (n) st.names[k] = n; else delete st.names[k]; push(); },
     hide_device(k, n) { st.hidden[k] = n; pushState(); push(); },
     unhide(k) { delete st.hidden[k]; pushState(); push(); },
@@ -147,34 +143,6 @@
     $('toasts').append(el);
     setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 300); }, 5200);
   }
-  function alerts(d, before) {
-    const name = st.names[d.k] || tr(d.name), p = st.prefs;
-    if (d.on && !before.on) { if (p.notify_connect) toast(T('n_connect', {name, pct: d.pct})); notified[d.k] = 0; return; }
-    if (!d.on) return;
-    if (d.chg) { if (d.pct >= 100 && before.pct < 100 && p.notify_full) toast(T('n_full', {name})); notified[d.k] = 0; return; }
-    if (d.pct <= p.critical && before.pct > p.critical && p.notify_critical && notified[d.k] < 2) { notified[d.k] = 2; toast(T('n_critical', {name, pct: d.pct})); }
-    else if (d.pct <= p.low && before.pct > p.low && p.notify_low && !notified[d.k]) { notified[d.k] = 1; toast(T('n_low', {name, pct: d.pct})); }
-  }
-
-  // --- les boutons « faire arriver quelque chose »
-  const dev = k => devs.find(d => d.k === k);
-  function change(k, fn) { const d = dev(k), before = {...d}; fn(d); alerts(d, before); push(); }
-  function toggle(btn, on) { btn.setAttribute('aria-pressed', on); }
-  $('tPlug').addEventListener('click', () => { const d = dev('ps5:demo'); change('ps5:demo', x => { x.chg = !x.chg; x.link = x.chg ? 'USB' : 'Bluetooth'; }); toggle($('tPlug'), d.chg);
-    $('tPlug').textContent = d.chg ? L.unplug : L.plug; });
-  $('tXbox').addEventListener('click', () => { const d = dev('xbox:0'); change('xbox:0', x => x.on = !x.on); toggle($('tXbox'), d.on);
-    $('tXbox').textContent = d.on ? L.xoff : L.xon; });
-  $('tBuds').addEventListener('click', () => { const d = dev('bt:buds'); change('bt:buds', x => x.on = !x.on); toggle($('tBuds'), d.on);
-    $('tBuds').textContent = d.on ? L.boff : L.bon; });
-  let drain = false;
-  $('tDrain').addEventListener('click', () => { drain = !drain; toggle($('tDrain'), drain);
-    if (drain && dev('logi:mx').pct <= 3) change('logi:mx', x => { x.pct = 34; });
-    $('tDrain').textContent = drain ? L.moff : L.mon; });
-  setInterval(() => {
-    const ps = dev('ps5:demo'), mx = dev('logi:mx');
-    if (ps.chg && ps.pct < 100) change('ps5:demo', x => x.pct = Math.min(100, x.pct + 2));
-    if (drain && mx.pct > 2) change('logi:mx', x => x.pct -= 1);
-  }, 450);
 
   // --- icône de la barre des tâches : logo, point rouge si une batterie est faible (comme make_icon)
   const logo = new Image(); logo.src = BASE + 'img/logo.png'; logo.onload = () => drawIcon();
@@ -191,10 +159,6 @@
 
   fetch(BASE + 'app/i18n.json').then(r => r.json()).then(j => {
     I18N = j;
-    const sel = $('tLang');
-    sel.innerHTML = LANGS.map(c => `<option value="${c}">${I18N[c]._name}</option>`).join('');
-    sel.value = st.lang;
-    sel.addEventListener('change', () => api.set_lang(sel.value));
     drawIcon();
     // le panneau (three.js + modèles 3D) ne se charge qu'à l'approche de la démo
     new IntersectionObserver((es, o) => { if (es.some(e => e.isIntersecting)) { STAGE ? show() : boot(); o.disconnect(); } }, {rootMargin: '300px'}).observe(desk);
