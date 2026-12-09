@@ -72,11 +72,14 @@
 
 ## 6. Version 0.3.1 : plantages, raccourci, mise à jour
 - [x] **Plantage** `0xc0000374` (tas corrompu) : hidapi n'est pas sûr entre fils, `hid_enumerate` / `hid_open_path` libèrent une variable d'erreur globale. Un verrou autour des deux dans devices.py. Reproduit : sans verrou le test plante à chaque fois, avec il passe
-- [ ] Plantage chez le frère : récupérer son `%APPDATA%\Onyx\crash.log` pour confirmer que c'est le même — **pas reçu**
+- [x] Plantage chez le frère confirmé identique : 9 plantages `0xc0000374`, tous dans `hid.enumerate` (PlayStation, Switch, HyperX), en 0.2.10 et 0.3.0. Corrigé en 0.3.1
 - [x] **Raccourci bureau** : créé sans PowerShell (WScript.Shell via .NET, déjà dans l'exe), bureau lu par Windows (SHGetKnownFolderPath, OneDrive compris), drapeau `DesktopShortcut` posé seulement si le .lnk existe. Ceux que l'ancien code a ratés l'ont une fois
 - [x] **Mise à jour comme geng-fi** : vérifiée au lancement avant tout (4 s max), carte « Mise à jour d'Onyx 0.3.0 → 0.3.1 » au centre avec barre de progression, puis la nouvelle version s'ouvre seule ; fichier vidé sur disque avant l'échange ; `.old` gardé 30 s ; la nouvelle version attend que l'ancienne relâche le verrou ; chaque étape notée dans onyx.log. Testé de bout en bout (réussite et retour arrière) dans un dossier jetable
-- [ ] « ça rename pas » chez le frère : cause exacte inconnue sans son onyx.log (la 0.3.0 l'écrira maintenant à chaque étape)
+- [x] « ça rename pas » chez le frère : `update to 0.2.9 failed: PermissionError` (fichier utilisé par un autre processus, l'antivirus) en 0.2.8. Réglé depuis la 0.2.10 (nouvel essai pendant ~10 s) : son passage 0.2.10 → 0.3.0 a marché
 - [x] **Quoi de neuf** refait : carte avec le logo et la version, sections (Nouveau / Mises à jour / Corrigé), puces en cartes, gras, boutons « Notes complètes » et « Compris », 6 langues
 - [x] Release v0.3.1, manifestes Scoop et winget 0.3.1
 - [ ] Soumettre winget (`wingetcreate submit winget/manifests/e/eliasm4r/Onyx/0.3.1`) — à faire par toi
 
+## 7. Récupérer les logs à distance
+- [ ] Au lancement après une fermeture inattendue : notification « Onyx s'est fermé tout seul » avec un bouton qui copie le rapport (version, onyx.log, crash.log)
+- [ ] « Envoyer le rapport » (clic droit + Préférences) : ouvre une issue GitHub pré-remplie avec le rapport (rien n'est envoyé sans que la personne clique sur Créer)
