@@ -698,7 +698,7 @@ class Panel:
         self._hwnd = None
         self._height = 330
         self._visible = self._pinned = False
-        self._closed_at = 0
+        self._shown_at = 0
         self._devs = None
         self._ready = False
         self._opened_once = False
@@ -838,11 +838,11 @@ class Panel:
     def blur(self):
         if not self._pinned:
             return
-        time.sleep(.15)   # la vue web envoie de fausses pertes de focus à l'ouverture : on vérifie le vrai premier plan
+        if time.time() - self._shown_at < .5:
+            time.sleep(.15)   # la vue web envoie de fausses pertes de focus à l'ouverture : on vérifie le vrai premier plan
         fg = u32.GetForegroundWindow()
-        if fg and (fg == self._hwnd or u32.GetAncestor(fg, 2) == self._hwnd):   # GA_ROOT
-            return
-        self._closed_at = time.time()
+        if fg and (fg == self._hwnd or u32.GetAncestor(fg, 2) == self._hwnd) or over_icon():   # GA_ROOT
+            return                                   # clic sur l'icône : c'est on_click qui referme
         self.hide()
 
     # --- côté Python
@@ -893,6 +893,7 @@ class Panel:
         first = not self._visible
         self._visible = True
         if first:   # toujours l'écran principal (celui qui contient le point 0,0)
+            self._shown_at = time.time()
             self._mon = u32.MonitorFromPoint(wintypes.POINT(0, 0), 1)   # MONITOR_DEFAULTTOPRIMARY
         window.show()                                                     # via pywebview, sinon la vue web reste vide
         self._place()
@@ -909,8 +910,6 @@ class Panel:
         window.evaluate_js('setVisible(false)')
 
     def on_click(self):
-        if time.time() - self._closed_at < .4:      # ce clic vient de fermer le panneau via la perte de focus
-            return
         if self._welcome:
             self.show()
         elif self._pinned:
@@ -918,6 +917,19 @@ class Panel:
         else:
             self._pinned = True
             self.show()
+
+
+class NOTIFYICONIDENTIFIER(ctypes.Structure):
+    _fields_ = [('cbSize', wintypes.DWORD), ('hWnd', wintypes.HWND), ('uID', wintypes.UINT), ('guid', ctypes.c_byte * 16)]
+
+
+def over_icon():
+    """Souris sur l'icône Onyx : la perte de focus vient d'un clic dessus, qui refermera le panneau lui-même."""
+    nid = NOTIFYICONIDENTIFIER(ctypes.sizeof(NOTIFYICONIDENTIFIER), icon._hwnd, id(icon) & 0xFFFFFFFF)   # uID = id() tronqué, comme pystray
+    rc, pt = wintypes.RECT(), wintypes.POINT()
+    if ctypes.windll.shell32.Shell_NotifyIconGetRect(ctypes.byref(nid), ctypes.byref(rc)) or not u32.GetCursorPos(ctypes.byref(pt)):
+        return False
+    return rc.left <= pt.x < rc.right and rc.top <= pt.y < rc.bottom
 
 
 class TrayIcon(pystray.Icon):
@@ -1100,7 +1112,8 @@ def on_closing():
 
 
 def self_test():
-    global settings
+    global settings, LOGFILE
+    LOGFILE = os.path.join(tempfile.gettempdir(), 'onyx-test.log')
     D.self_test()
     d = tempfile.mkdtemp()
     exe = os.path.join(d, 'Onyx.exe')

@@ -66,6 +66,7 @@
 - [x] Manette Bluetooth (PS5 / PS4) éteinte après 5 à 60 min sans qu'on touche sticks, gâchettes ou boutons (Préférences → Manettes, « Jamais » par défaut) — **à tester avec une vraie manette**
 - [x] « Quoi de neuf » : page affichée une fois à la première ouverture du panneau après un changement de version, dans les 6 langues (clé `news` de `ui/i18n.json`, à réécrire à chaque version)
 - [x] Scoop : `bucket/onyx.json` (checkver + autoupdate). winget : manifestes validés dans `winget/manifests/`. Installé par l'un ou l'autre, Onyx ne se met plus à jour lui-même
-- [ ] Publier la release v0.3.0 (asset `Onyx-Windows.exe`, même fichier que le hash des manifestes) — **en attente de ton feu vert**
+- [x] Release v0.3.0 publiée (asset `Onyx-Windows.exe`, même fichier que le hash des manifestes)
+- [x] Panneau : fermeture immédiate en cliquant ailleurs, plus de clic ignoré pendant 0,4 s après une fermeture (clic sur l'icône reconnu par sa position)
 - [ ] Soumettre le manifeste winget à microsoft/winget-pkgs (`wingetcreate submit winget/manifests/e/eliasm4r/Onyx/0.3.0`) — **après la release, PR publique à ton nom : à faire par toi**
 

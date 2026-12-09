@@ -7,6 +7,6 @@ Commands:
 Installers:
 - Architecture: x64
   InstallerUrl: https://github.com/eliasm4r/Onyx/releases/download/v0.3.0/Onyx-Windows.exe
-  InstallerSha256: DD13AA423DC7D93BA568DB659F6F7BFCACF01016FEE35208BAA034DE99272D66
+  InstallerSha256: 44C455195A7F6B7FEBD832C774AEBB7882D9C3C746FED769443857B6C6FE45C6
 ManifestType: installer
 ManifestVersion: 1.9.0
