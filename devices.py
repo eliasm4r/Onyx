@@ -56,6 +56,29 @@ def parse_ds4(r):
     return pct, cable, link
 
 
+def pad_input(r, ps5):
+    """(sticks + gâchettes, boutons) d'un rapport d'entrée complet, pour savoir si quelqu'un touche la manette.
+    DualSense : sticks/gâchettes 1-6, compteur en 7, boutons 8-10. DS4 : sticks 1-4, boutons 5-7 (compteur dans 7), gâchettes 8-9.
+    En Bluetooth tout est décalé : +1 (DualSense 0x31), +2 (DS4 0x11)."""
+    o = {0x31: 1, 0x11: 2}.get(r[0], 0)
+    if ps5:
+        return bytes(r[1 + o:7 + o]), bytes(r[8 + o:11 + o])
+    return bytes(r[1 + o:5 + o]) + bytes(r[8 + o:10 + o]), bytes(r[5 + o:7 + o]) + bytes([r[7 + o] & 0x03])
+
+
+IDLE = {}   # clé -> (commandes de référence, dernier moment touchée, dernière lecture)
+
+
+def touched(k, inp, now):
+    """Dernier moment où la manette a été touchée. Au repos les sticks tremblent de quelques unités : il faut un écart de plus de 20.
+    shortcut: une lecture toutes les 5 s, un appui bref entre deux lectures passe inaperçu ; en jeu les sticks bougent, ça suffit."""
+    ref, t, seen = IDLE.get(k, (None, now, now))
+    if ref is None or now - seen > 30 or ref[1] != inp[1] or max(abs(a - b) for a, b in zip(ref[0], inp[0])) > 20:
+        ref, t = inp, now                            # touchée, ou revenue après une absence : le compte repart
+    IDLE[k] = ref, t, now
+    return t
+
+
 def _pad_mac(h, d, ps5):
     """MAC de la manette : même clé en USB et en Bluetooth, et deux manettes identiques ne se mélangent plus."""
     if d['path'] in _macs:
@@ -88,6 +111,7 @@ def read_playstation():
                 r = h.read(78, 500)
             p = parse_dualsense(r) if ps5 else parse_ds4(r)
             mac = _pad_mac(h, d, ps5) if p else None
+            inp = pad_input(r, ps5) if p else None
         except OSError:
             p = None
         finally:
@@ -98,7 +122,7 @@ def read_playstation():
             k = f'{t}:{mac}' if mac else f'{t}:{n}'
             PADS[k], PAD_PID[k] = (d['path'], ps5, p[2] == 'Bluetooth'), pid
             out.append(dev(k, t, (PS5_PIDS if ps5 else PS4_PIDS)[pid], p[2], p[0], p[1], hours=7 if ps5 else 6,
-                           legacy=f'{t}:{n}', mac=mac, calib=calib_ok(k)))
+                           legacy=f'{t}:{n}', mac=mac, calib=calib_ok(k), touched=touched(k, inp, time.time())))
     return out
 
 
@@ -1230,6 +1254,18 @@ def hid_summary():
 
 
 def self_test():
+    IDLE.clear()
+    bt = [0x31] + [128] * 4 + [0] * 73
+    still = pad_input(bt, True)
+    assert touched('i', still, 100) == 100
+    bt[2] = 131                                      # tremblement du stick : pas touchée
+    assert touched('i', pad_input(bt, True), 105) == 100
+    bt[9] = 0x28                                     # bouton ✕ (octet 8 + 1 en Bluetooth)
+    assert touched('i', pad_input(bt, True), 110) == 110
+    assert touched('i', pad_input(bt, True), 200) == 200   # revenue après 90 s d'absence : compte remis à zéro
+    ds4 = [0x11] + [0] * 77
+    ds4[9] = 0xFC                                    # compteur DS4 (6 bits hauts de l'octet 7 + 2) : ignoré
+    assert pad_input(ds4, False) == pad_input([0x11] + [0] * 77, False)
     usb = [0x01] + [0] * 63
     usb[53] = 0x29
     assert parse_dualsense(usb) == (100, True, 'USB')

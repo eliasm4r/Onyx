@@ -6,7 +6,7 @@ import pystray, webview
 import devices as D
 from PIL import Image, ImageDraw, ImageFont
 
-VERSION, REPO = '0.2.10', 'eliasm4r/Onyx'
+VERSION, REPO = '0.3.0', 'eliasm4r/Onyx'
 POLL_S, POLL_OPEN_S = 5, 2                           # relecture : panneau fermé / ouvert (lecture HID ~quelques ms)
 LOW = (255, 77, 125)
 WIDTH = 320                                          # largeur du panneau en px CSS
@@ -23,7 +23,8 @@ u32.MonitorFromPoint.argtypes, u32.MonitorFromPoint.restype = [wintypes.POINT, w
 
 # ---------------------------------------------------------------- réglages et langue
 PREFS = dict(notify_low=True, notify_critical=True, notify_full=True, notify_connect=True, low=20, critical=10,
-             game_mode=True, red_dot=True, spin=True, theme='system', light_battery=False, auto_update=True, auto_install=True, show_off=True)
+             game_mode=True, red_dot=True, spin=True, theme='system', light_battery=False, auto_update=True, auto_install=True, show_off=True,
+             tray_mode='off', tray_dev='', auto_off=0)   # tray_mode : off, one (le % remplace le logo), many (une icône par appareil)
 I18N = json.load(open(os.path.join(HERE, 'ui', 'i18n.json'), encoding='utf-8'))
 LANGS = {0x0C: 'fr', 0x09: 'en', 0x0A: 'es', 0x07: 'de', 0x10: 'it', 0x16: 'pt'}   # langue principale Windows -> code
 settings = {}
@@ -174,26 +175,20 @@ def pct_icon(pct, chg, low, light):
     return img
 
 
-class DeviceIcon(pystray.Icon):
-    """Icône d'un appareil : un clic ouvre le panneau sur lui."""
-    def __init__(self, k, *a, **kw):
-        super().__init__(*a, **kw)
-        self.k = k
-
-    def _on_notify(self, wparam, lparam):
-        if lparam == 0x0202:                         # WM_LBUTTONUP
-            panel.show()                             # ouvre toujours, ne referme jamais
-            panel.focus(self.k)
-        else:
-            super()._on_notify(wparam, lparam)
+dev_icons = {}   # clé -> icône d'appareil affichée (mode « plusieurs icônes » : un clic dessus ne fait rien)
 
 
-dev_icons = {}   # clé -> DeviceIcon affichée
+def main_icon(devs, p):
+    """Mode « une icône » : le % de l'appareil choisi remplace le logo ; logo (et point rouge) sinon ou s'il est éteint."""
+    d = next((d for d in devs if p['tray_mode'] == 'one' and d['k'] == p['tray_dev'] and d['on'] and d['pct'] is not None), None)
+    if d:
+        return pct_icon(d['pct'], d['chg'], p['low'], taskbar_light())
+    return make_icon(devs, p['low'] if p['red_dot'] else None)
 
 
-def update_dev_icons(devs, low):
+def update_dev_icons(devs, low, many=True):
     """Une icône par appareil choisi, connecté et lisible ; retirée quand il s'éteint ou qu'on la désactive."""
-    want = {d['k']: d for d in devs if settings['tray'].get(d['k']) and d['on'] and d['pct'] is not None}
+    want = {d['k']: d for d in devs if many and settings['tray'].get(d['k']) and d['on'] and d['pct'] is not None}
     for k in [k for k in dev_icons if k not in want or stopping.is_set()]:
         dev_icons.pop(k).stop()
     light, new = taskbar_light(), False
@@ -201,7 +196,7 @@ def update_dev_icons(devs, low):
         img, title = pct_icon(d['pct'], d['chg'], low, light), f"{d['name']}: {d['pct']} %"[:127]
         ic = dev_icons.get(k)
         if ic is None:
-            ic = dev_icons[k] = DeviceIcon(k, f'onyx-{k}', img, title)
+            ic = dev_icons[k] = pystray.Icon(f'onyx-{k}', img, title)
             threading.Thread(target=ic.run, daemon=True).start()
             new = True
         else:
@@ -399,6 +394,8 @@ def load_settings():
             s.update(json.load(f))
     except (OSError, ValueError):
         pass
+    if s['tray'] and 'tray_mode' not in s['prefs']:
+        s['prefs']['tray_mode'] = 'many'
     if isinstance(s['hidden'], list):
         s['hidden'] = dict.fromkeys(s['hidden'], '')
     return s
@@ -519,7 +516,15 @@ def pick_release(rels, version):
 UPDATE_EVERY_S = 6 * 3600
 
 
+def managed():
+    """Onyx installé par winget ou Scoop : c'est le gestionnaire de paquets qui le met à jour, pas Onyx."""
+    exe = sys.executable.lower()
+    return any(x in exe for x in ('\\scoop\\apps\\', '\\winget\\packages\\', '\\winget\\links\\'))
+
+
 def check_update():
+    if managed():
+        return
     try:
         req = urllib.request.Request(f'https://api.github.com/repos/{REPO}/releases?per_page=10', headers={'User-Agent': APP})
         with urllib.request.urlopen(req, timeout=15) as r:
@@ -682,7 +687,7 @@ class MONITORINFO(ctypes.Structure):
 def ui_state():
     return dict(t=dict(I18N['en'], **I18N.get(lang(), {})), lang=lang(), langs={c: v['_name'] for c, v in I18N.items()},
                 prefs=prefs(), tray=settings['tray'], autostart=autostart_on(), hidden=[{'k': k, 'name': n} for k, n in settings['hidden'].items()],
-                version=VERSION, update=update.get('v'))
+                version=VERSION, update=update.get('v'), news=settings.get('news') and T('news'))
 
 
 class Panel:
@@ -728,9 +733,6 @@ class Panel:
         settings['colors'][k] = color
         save_settings()
 
-    def focus(self, k):
-        window.evaluate_js(f'typeof select === "function" && select({json.dumps(k)})')
-
     def set_tray(self, k, on):
         """Afficher le pourcentage de cet appareil en icône dans la barre des tâches."""
         if on:
@@ -743,7 +745,7 @@ class Panel:
     def set_pref(self, name, value):
         if name == 'autostart':
             set_autostart(bool(value))
-        elif name == 'theme' and value not in ('system', 'dark', 'light'):
+        elif name == 'theme' and value not in ('system', 'dark', 'light') or name == 'tray_mode' and value not in ('off', 'one', 'many'):
             return
         elif name in PREFS:
             settings['prefs'][name] = type(PREFS[name])(value)
@@ -810,6 +812,10 @@ class Panel:
     def headset(self, k, what, value):
         d = seen.get(k) or {}
         return IS_DEMO or bool(d.get('hc')) and D.hc_set(d['hc'], what, value)
+
+    def news_seen(self):
+        settings.pop('news', None)
+        save_settings()
 
     def report(self):
         copy_report()
@@ -966,13 +972,28 @@ def busy():
     return ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(st)) == 0 and st.value in (2, 3, 4)
 
 
+offed = {}   # clé -> moment « touchée » au moment où on l'a éteinte : une seule tentative par période d'inactivité
+
+
+def auto_off(devs, minutes, now=None, off=None):
+    """Éteint les manettes Bluetooth que personne n'a touchées depuis `minutes` (0 = jamais)."""
+    now, off = now or time.time(), off or D.bt_disconnect
+    for d in devs:
+        if minutes and d['on'] and d['link'] == 'Bluetooth' and d.get('mac') and d.get('touched')                 and now - d['touched'] > minutes * 60 and offed.get(d['k']) != d['touched']:
+            offed[d['k']] = d['touched']
+            log(f"{d['k']}: not touched for {minutes} min, turned off")
+            if not IS_DEMO:
+                off(d['mac'])
+
+
 def poll_once(flags, first, pending):
     devs = devices()
     p = prefs()
     apply_lights(devs)
-    icon.icon = make_icon(devs, p['low'] if p['red_dot'] else None)
+    icon.icon = main_icon(devs, p)
     icon.title = tooltip(devs)
-    update_dev_icons(devs, p['low'])
+    update_dev_icons(devs, p['low'], p['tray_mode'] == 'many')
+    auto_off(devs, p['auto_off'])
     panel.push(devs)
     msgs = alerts(devs, flags, p, first)
     if msgs and p['game_mode'] and busy():
@@ -1037,6 +1058,10 @@ def main():
     global panel, icon, window, settings, MUTEX
     threading.excepthook = lambda a: log('thread error: ' + ''.join(traceback.format_exception(a.exc_type, a.exc_value, a.exc_traceback))[-600:])
     settings = load_settings()
+    if settings.get('version') != VERSION and installed() and newer(VERSION, settings.get('version') or '0'):
+        settings['news'] = True                      # mis à jour (seul ou à la main) : « Quoi de neuf » à la prochaine ouverture
+    settings['version'] = VERSION
+    save_settings()
     if not IS_DEMO:
         MUTEX = ctypes.windll.kernel32.CreateMutexW(None, False, 'Local\\OnyxBattery')
         if ctypes.windll.kernel32.GetLastError() == 183:   # ERROR_ALREADY_EXISTS : Onyx tourne déjà
@@ -1139,6 +1164,17 @@ def self_test():
     settings['prefs']['light_battery'] = False
     settings['lights']['p'] = {'color': '#123456'}
     assert light_of(dict(type='ps4', k='p', pct=80)) == '#123456'
+    # pourcentage dans la barre des tâches
+    pad1 = dict(k='p', on=True, pct=42, chg=False)
+    p1 = dict(prefs(), tray_mode='one', tray_dev='p')
+    assert main_icon([pad1], p1).tobytes() == pct_icon(42, False, p1['low'], taskbar_light()).tobytes()
+    assert main_icon([dict(pad1, on=False)], p1).tobytes() == make_icon([]).tobytes()          # éteint : logo
+    assert main_icon([pad1], dict(p1, tray_mode='many')).tobytes() == make_icon([]).tobytes()
+    # extinction automatique : une seule fois par période d'inactivité, jamais en USB ni à 0 (désactivé)
+    calls, bt = [], dict(k='b', on=True, link='Bluetooth', mac='a0ab51000001', touched=1)
+    for devs, mins in (([bt], 0), ([dict(bt, link='USB')], 10), ([bt], 10), ([bt], 10), ([dict(bt, touched=500)], 10)):
+        auto_off(devs, mins, now=1000, off=calls.append)
+    assert calls == ['a0ab51000001']
     rels = [dict(tag_name='v0.3.0', draft=True), dict(tag_name='v0.2.1'), dict(tag_name='v0.1.0'), dict(tag_name='v0.2.5', prerelease=True)]
     assert pick_release(rels, '0.2.0')['tag_name'] == 'v0.2.5' and pick_release(rels, '0.2.5') is None
     assert newer('0.10.0', '0.9.1') and not newer('0.2.0', '0.2.0') and not newer('beta', '0.1.0')

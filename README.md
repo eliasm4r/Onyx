@@ -61,6 +61,8 @@ No account, no driver, no window in your way: one icon next to the clock.
 2. Put it wherever you like (for example `D:\Onyx`) and double-click it.
 3. The welcome panel lists the devices it found. Tick **Start with Windows** if you want it, then press **Done**.
 
+**With Scoop:** `scoop bucket add onyx https://github.com/eliasm4r/Onyx` then `scoop install onyx`. Scoop then handles updates (`scoop update onyx`); Onyx does not update itself.
+
 Onyx now lives next to the clock. If you do not see it, click the **^** arrow and drag the Onyx icon onto the taskbar.
 
 <p align="center"><img src="assets/welcome.png" width="300" alt="Onyx welcome panel"></p>

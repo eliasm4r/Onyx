@@ -134,6 +134,7 @@ body.paged .page{display:block}
 .dots input[type=color].on{box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px var(--text)}
 .dots.disabled{opacity:.35;pointer-events:none}
 .hint{font-size:11.5px;color:var(--muted);margin-top:2px}
+.news{margin:8px 0 0;padding-left:18px;font-size:13px;line-height:1.45}.news li{margin:0 0 8px}
 .btn{display:block;width:100%;margin-top:8px;padding:8px 10px;border:0;border-radius:8px;background:rgba(var(--fg),.07);color:var(--text);font:inherit;font-size:12.5px;text-align:left;cursor:pointer}
 .btn:hover{background:rgba(var(--fg),.11)}
 .btn.danger{color:var(--low)}
@@ -422,23 +423,42 @@ const PREF_GROUPS = [['p_general', ['autostart', 'auto_update', 'auto_install']]
                      ['p_notifs', ['notify_low', 'notify_critical', 'notify_full', 'notify_connect', 'game_mode']],
                      ['p_display', ['red_dot', 'spin', 'show_off']], ['p_controllers', ['light_battery']]];
 
+// pourcentage dans la barre des tâches : aucun, un appareil à la place du logo, ou une icône par appareil coché
+function taskbarPrefs(){
+  const mode = S.prefs.tray_mode, tray = S.tray || {};
+  const cand = devs.filter(d => d.on && d.pct != null || d.k === S.prefs.tray_dev || tray[d.k]);
+  let h = opt(t('tray_pct'), select_('p_tray_mode', ['off', 'one', 'many'].map(v => [v, t('tray_' + v)]), mode));
+  if (mode === 'one') h += opt(t('tray_device'), select_('p_tray_dev', cand.map(d => [d.k, d.name]), cand.some(d => d.k === S.prefs.tray_dev) ? S.prefs.tray_dev : -1));
+  if (mode === 'many') h += cand.map(d => opt(esc(d.name), `<input type="checkbox" class="tg" data-tray="${esc(d.k)}" ${tray[d.k] ? 'checked' : ''}>`)).join('');
+  if (mode !== 'off' && !cand.length) h += `<div class="hint">${t('tray_none')}</div>`;
+  return h;
+}
+
 function renderPage(){
   const b = $('pbody');
   if (page.startsWith('test:')) return renderTest(page.slice(5));
+  if (page === 'news'){
+    $('ptitle').textContent = t('whats_new', {v: S.version});
+    b.innerHTML = `<ul class="news">${(S.news || t('news')).split('\n').map(l => `<li>${esc(l)}</li>`).join('')}</ul>`;
+    return;
+  }
   if (page === 'prefs'){
     $('ptitle').textContent = t('prefs');
     const pv = n => n === 'autostart' ? S.autostart : S.prefs[n];
     b.innerHTML = opt(t('language'), select_('pLang', Object.entries(S.langs), S.lang)) +
       PREF_GROUPS.map(([g, names]) => `<h2>${t(g)}</h2>` + names.map(n => opt(t(n), toggle('p_' + n, pv(n)))).join('') +
-        (g === 'p_display' ? opt(t('theme'), select_('p_theme', ['system', 'dark', 'light'].map(v => [v, t('theme_' + v)]), S.prefs.theme)) : '') +
+        (g === 'p_display' ? opt(t('theme'), select_('p_theme', ['system', 'dark', 'light'].map(v => [v, t('theme_' + v)]), S.prefs.theme)) + taskbarPrefs() : '') +
+        (g === 'p_controllers' ? opt(t('auto_off'), select_('p_auto_off', [[0, t('never')], ...[5, 10, 15, 20, 30, 60].map(n => [n, t('minutes', {n})])], S.prefs.auto_off)) : '') +
         (g === 'p_notifs' ? opt(t('low_at'), select_('p_low', [10, 15, 20, 25, 30, 40, 50].map(v => [v, v + ' %']), S.prefs.low)) +
                             opt(t('critical_at'), select_('p_critical', [5, 10, 15].map(v => [v, v + ' %']), S.prefs.critical)) : '')).join('') +
       (S.hidden.length ? `<h2>${t('hidden_devices')}</h2>` + S.hidden.map(h =>
         `<div class="opt"><span>${esc(h.name || h.k)}</span><button class="btn small" data-unhide="${esc(h.k)}">${t('show')}</button></div>`).join('') : '') +
       `<h2>Onyx</h2><button class="btn" id="pReport">${t('copy_report')}</button><button class="btn danger" id="pUninstall">${t('uninstall')}</button>
        <div class="ver">Onyx ${esc(S.version)}</div>`;
-    b.querySelectorAll('.tg').forEach(e => e.addEventListener('change', () => api()?.set_pref(e.id.slice(2), e.checked)));
-    b.querySelectorAll('#p_low,#p_critical').forEach(e => e.addEventListener('change', () => api()?.set_pref(e.id.slice(2), +e.value)));
+    b.querySelectorAll('.tg:not([data-tray])').forEach(e => e.addEventListener('change', () => api()?.set_pref(e.id.slice(2), e.checked)));
+    b.querySelectorAll('[data-tray]').forEach(e => e.addEventListener('change', () => { S.tray = {...S.tray, [e.dataset.tray]: e.checked || undefined}; api()?.set_tray(e.dataset.tray, e.checked); }));
+    b.querySelectorAll('#p_tray_mode,#p_tray_dev').forEach(e => e.addEventListener('change', () => api()?.set_pref(e.id.slice(2), e.value)));
+    b.querySelectorAll('#p_low,#p_critical,#p_auto_off').forEach(e => e.addEventListener('change', () => api()?.set_pref(e.id.slice(2), +e.value)));
     $('p_theme').addEventListener('change', e => api()?.set_pref('theme', e.target.value));
     $('pLang').addEventListener('change', e => api()?.set_lang(e.target.value));
     b.querySelectorAll('[data-unhide]').forEach(e => e.addEventListener('click', () => api()?.unhide(e.dataset.unhide)));
@@ -471,7 +491,6 @@ function renderPage(){
     if (caps.includes('inactive')) h += opt(t('inactive'), select_('hIdle', [[0, t('never')], ...[5, 10, 15, 30, 60, 90].map(n => [n, t('minutes', {n})])], -1));
     if (caps.includes('equalizer preset') && d.presets?.length) h += opt(t('eq'), select_('hEq', d.presets.map((n, i) => [i, n]), -1));
   }
-  h += `<h2>${t('taskbar')}</h2>` + opt(t('tray_pct'), toggle('dTray', !!(S.tray || {})[d.k], !d.on && !(S.tray || {})[d.k]));
   h += `<div style="display:flex;gap:8px;margin-top:14px"><button class="btn" id="dHide">${t('hide')}</button>` +
        (d.on ? '' : `<button class="btn danger" id="dForget">${t('forget')}</button>`) + '</div>';
   b.innerHTML = h;
@@ -487,7 +506,6 @@ function renderPage(){
   on('dMic', 'change', e => { cfg.mic = e.target.checked; d.cfg = cfg; api()?.pad(k, 'mic', cfg.mic); });
   on('dVib', 'click', () => api()?.vibrate(k));
   on('dTest', 'click', () => openPage('test:' + k));
-  on('dTray', 'change', e => { S.tray = {...(S.tray || {}), [k]: e.target.checked || undefined}; api()?.set_tray(k, e.target.checked); });
   on('dOff', 'click', () => api()?.power_off(k));
   on('hSide', 'change', e => api()?.headset(k, 'sidetone', +e.target.value));
   on('hLights', 'change', e => api()?.headset(k, 'lights', e.target.checked ? 1 : 0));
@@ -626,7 +644,9 @@ const loop = () => {
   renderer.render(scene, cam);
 };
 // boucle 3D arrêtée quand le panneau est masqué : sinon la vue web se réveille 60 fois par seconde pour rien
-window.setVisible = v => { visible = v; later = false; if (v) clock.getDelta(); renderer.setAnimationLoop(v ? loop : null); if (v && !welcome()) resize(); if (!v && page) closePage(); showUpdate(); };
+window.setVisible = v => { visible = v; later = false;
+  if (v && S.news && !welcome()){ openPage('news'); api()?.news_seen(); S.news = null; }   // une seule fois après une mise à jour
+  if (v) clock.getDelta(); renderer.setAnimationLoop(v ? loop : null); if (v && !welcome()) resize(); if (!v && page) closePage(); showUpdate(); };
 addEventListener('resize', resize);
 addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (document.body.classList.contains('update')){ later = true; showUpdate(); } else if (page) closePage(); else api()?.close(); });
 let focused = false;   // n'envoie la perte de focus que si la fenêtre a déjà eu le focus (clic sur l'icône)

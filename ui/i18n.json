@@ -135,9 +135,16 @@
   "pt_saved": "Enregistré dans la manette.",
   "pt_cal_fail": "La manette a refusé. Rien n'a été enregistré : débranche-la, rebranche-la et réessaie.",
   "auto_install": "Installer les mises à jour automatiquement",
-  "taskbar": "Barre des tâches",
-  "tray_pct": "Afficher le pourcentage dans la barre des tâches",
-  "n_updated": "Onyx a été mis à jour en {v}."
+  "tray_pct": "Pourcentage dans la barre des tâches",
+  "n_updated": "Onyx a été mis à jour en {v}.",
+  "tray_off": "Non",
+  "tray_one": "Une icône",
+  "tray_many": "Plusieurs icônes",
+  "tray_device": "Appareil",
+  "tray_none": "Aucun appareil connecté dont la batterie est lisible pour l'instant.",
+  "auto_off": "Éteindre une manette Bluetooth inutilisée après",
+  "whats_new": "Quoi de neuf dans Onyx {v}",
+  "news": "Pourcentage dans la barre des tâches : une icône à la place du logo, ou une icône par appareil (Préférences → Affichage).\nUne manette Bluetooth peut s'éteindre toute seule quand personne n'y touche (Préférences → Manettes).\nOnyx s'installe aussi avec Scoop.\nCette page s'affiche une fois après chaque mise à jour."
  },
  "en": {
   "_name": "English",
@@ -275,9 +282,16 @@
   "pt_saved": "Saved in the controller.",
   "pt_cal_fail": "The controller refused. Nothing was saved; unplug and replug it, then try again.",
   "auto_install": "Install updates automatically",
-  "taskbar": "Taskbar",
-  "tray_pct": "Show the percentage in the taskbar",
-  "n_updated": "Onyx updated to {v}."
+  "tray_pct": "Percentage in the taskbar",
+  "n_updated": "Onyx updated to {v}.",
+  "tray_off": "Off",
+  "tray_one": "One icon",
+  "tray_many": "Several icons",
+  "tray_device": "Device",
+  "tray_none": "No connected device with a readable battery yet.",
+  "auto_off": "Turn off an unused Bluetooth controller after",
+  "whats_new": "What's new in Onyx {v}",
+  "news": "Percentage in the taskbar: one icon in place of the logo, or one icon per device (Preferences → Display).\nA Bluetooth controller can turn itself off when nobody touches it (Preferences → Controllers).\nOnyx can also be installed with Scoop.\nThis page shows once after each update."
  },
  "es": {
   "_name": "Español",
@@ -415,9 +429,16 @@
   "pt_saved": "Guardado en el mando.",
   "pt_cal_fail": "El mando lo ha rechazado. No se ha guardado nada: desconéctalo, vuelve a conectarlo e inténtalo otra vez.",
   "auto_install": "Instalar las actualizaciones automáticamente",
-  "taskbar": "Barra de tareas",
-  "tray_pct": "Mostrar el porcentaje en la barra de tareas",
-  "n_updated": "Onyx se ha actualizado a la {v}."
+  "tray_pct": "Porcentaje en la barra de tareas",
+  "n_updated": "Onyx se ha actualizado a la {v}.",
+  "tray_off": "No",
+  "tray_one": "Un icono",
+  "tray_many": "Varios iconos",
+  "tray_device": "Dispositivo",
+  "tray_none": "Todavía no hay ningún dispositivo conectado con batería legible.",
+  "auto_off": "Apagar un mando Bluetooth sin usar tras",
+  "whats_new": "Novedades de Onyx {v}",
+  "news": "Porcentaje en la barra de tareas: un icono en lugar del logotipo, o un icono por dispositivo (Preferencias → Pantalla).\nUn mando Bluetooth puede apagarse solo cuando nadie lo toca (Preferencias → Mandos).\nOnyx también se instala con Scoop.\nEsta página aparece una vez tras cada actualización."
  },
  "de": {
   "_name": "Deutsch",
@@ -555,9 +576,16 @@
   "pt_saved": "Im Controller gespeichert.",
   "pt_cal_fail": "Der Controller hat abgelehnt. Nichts wurde gespeichert: abstecken, wieder anstecken und erneut versuchen.",
   "auto_install": "Updates automatisch installieren",
-  "taskbar": "Taskleiste",
-  "tray_pct": "Prozentwert in der Taskleiste anzeigen",
-  "n_updated": "Onyx wurde auf {v} aktualisiert."
+  "tray_pct": "Prozentwert in der Taskleiste",
+  "n_updated": "Onyx wurde auf {v} aktualisiert.",
+  "tray_off": "Aus",
+  "tray_one": "Ein Symbol",
+  "tray_many": "Mehrere Symbole",
+  "tray_device": "Gerät",
+  "tray_none": "Noch kein verbundenes Gerät mit lesbarem Akku.",
+  "auto_off": "Unbenutzten Bluetooth-Controller ausschalten nach",
+  "whats_new": "Neu in Onyx {v}",
+  "news": "Prozentwert in der Taskleiste: ein Symbol statt des Logos oder ein Symbol pro Gerät (Einstellungen → Anzeige).\nEin Bluetooth-Controller kann sich selbst ausschalten, wenn ihn niemand benutzt (Einstellungen → Controller).\nOnyx lässt sich jetzt auch mit Scoop installieren.\nDiese Seite erscheint einmal nach jedem Update."
  },
  "it": {
   "_name": "Italiano",
@@ -695,9 +723,16 @@
   "pt_saved": "Salvato nel controller.",
   "pt_cal_fail": "Il controller ha rifiutato. Non è stato salvato nulla: scollegalo, ricollegalo e riprova.",
   "auto_install": "Installa automaticamente gli aggiornamenti",
-  "taskbar": "Barra delle applicazioni",
-  "tray_pct": "Mostra la percentuale nella barra delle applicazioni",
-  "n_updated": "Onyx è stato aggiornato alla {v}."
+  "tray_pct": "Percentuale nella barra delle applicazioni",
+  "n_updated": "Onyx è stato aggiornato alla {v}.",
+  "tray_off": "No",
+  "tray_one": "Un'icona",
+  "tray_many": "Più icone",
+  "tray_device": "Dispositivo",
+  "tray_none": "Ancora nessun dispositivo collegato con batteria leggibile.",
+  "auto_off": "Spegni un controller Bluetooth inutilizzato dopo",
+  "whats_new": "Novità di Onyx {v}",
+  "news": "Percentuale nella barra delle applicazioni: un'icona al posto del logo, o un'icona per dispositivo (Preferenze → Aspetto).\nUn controller Bluetooth può spegnersi da solo quando nessuno lo usa (Preferenze → Controller).\nOnyx si installa anche con Scoop.\nQuesta pagina appare una volta dopo ogni aggiornamento."
  },
  "pt": {
   "_name": "Português",
@@ -835,8 +870,15 @@
   "pt_saved": "Guardado no comando.",
   "pt_cal_fail": "O comando recusou. Nada foi guardado: desliga-o, volta a ligá-lo e tenta de novo.",
   "auto_install": "Instalar atualizações automaticamente",
-  "taskbar": "Barra de tarefas",
-  "tray_pct": "Mostrar a percentagem na barra de tarefas",
-  "n_updated": "O Onyx foi atualizado para a {v}."
+  "tray_pct": "Percentagem na barra de tarefas",
+  "n_updated": "O Onyx foi atualizado para a {v}.",
+  "tray_off": "Não",
+  "tray_one": "Um ícone",
+  "tray_many": "Vários ícones",
+  "tray_device": "Dispositivo",
+  "tray_none": "Ainda nenhum dispositivo ligado com bateria legível.",
+  "auto_off": "Desligar um comando Bluetooth sem uso após",
+  "whats_new": "Novidades do Onyx {v}",
+  "news": "Percentagem na barra de tarefas: um ícone no lugar do logótipo, ou um ícone por dispositivo (Preferências → Aspeto).\nUm comando Bluetooth pode desligar-se sozinho quando ninguém lhe toca (Preferências → Comandos).\nO Onyx também se instala com o Scoop.\nEsta página aparece uma vez após cada atualização."
  }
 }

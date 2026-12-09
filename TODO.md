@@ -61,10 +61,11 @@
 - Mise à jour de bout en bout (à la prochaine release, depuis une 0.2.1)
 
 ## 5. Version 0.3.0
-- [ ] Préférences → « Pourcentage dans la barre des tâches », deux modes :
-  - **Une icône** : un seul appareil choisi, son pourcentage remplace l'icône Onyx (clic = panneau comme aujourd'hui)
-  - **Plusieurs icônes** : plusieurs appareils, une icône chacun ; cliquer dessus ne fait rien
-- [ ] Bug : le panneau ouvert depuis une icône de pourcentage ne se ferme pas en cliquant ailleurs (il n'a jamais le focus)
-- [ ] Manette Bluetooth éteinte toute seule après X minutes sans être touchée (réglage, désactivé par défaut)
-- [ ] « Quoi de neuf » : après une mise à jour automatique, le panneau montre une fois ce qui a changé, dans la langue choisie
-- [ ] Installation par winget et Scoop (manifeste winget soumis à Microsoft, bucket Scoop dans le dépôt), comme geng-fi
+- [x] Préférences → Affichage → « Pourcentage dans la barre des tâches » : Non / Une icône (le % de l'appareil choisi remplace le logo, clic = panneau) / Plusieurs icônes (une par appareil coché, clic sans effet). Les réglages d'avant passent en « Plusieurs icônes »
+- [x] Bug du panneau ouvert depuis une icône de pourcentage sans focus : réglé, ces icônes n'ouvrent plus le panneau (seule l'icône principale le fait, avec le focus)
+- [x] Manette Bluetooth (PS5 / PS4) éteinte après 5 à 60 min sans qu'on touche sticks, gâchettes ou boutons (Préférences → Manettes, « Jamais » par défaut) — **à tester avec une vraie manette**
+- [x] « Quoi de neuf » : page affichée une fois à la première ouverture du panneau après un changement de version, dans les 6 langues (clé `news` de `ui/i18n.json`, à réécrire à chaque version)
+- [x] Scoop : `bucket/onyx.json` (checkver + autoupdate). winget : manifestes validés dans `winget/manifests/`. Installé par l'un ou l'autre, Onyx ne se met plus à jour lui-même
+- [ ] Publier la release v0.3.0 (asset `Onyx-Windows.exe`, même fichier que le hash des manifestes) — **en attente de ton feu vert**
+- [ ] Soumettre le manifeste winget à microsoft/winget-pkgs (`wingetcreate submit winget/manifests/e/eliasm4r/Onyx/0.3.0`) — **après la release, PR publique à ton nom : à faire par toi**
+
