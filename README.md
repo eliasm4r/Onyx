@@ -141,8 +141,7 @@ settings, then quits; delete `Onyx.exe` afterwards.
 Devices seen once stay in the list, greyed out, after they are turned off.
 Bluetooth devices that are paired but not connected (earbuds in their case, for example) show as disconnected,
 not with the last battery level Windows remembers.
-The gaming-mouse brands in the middle of the table use protocols reverse-engineered by other open-source projects
-(see Credits); most of them have not been tested with Onyx on real hardware yet.
+Most gaming-mouse brands in the middle of the table have not been tested with Onyx on real hardware yet.
 
 ## FAQ
 
@@ -202,17 +201,8 @@ python battery_tray.py --test     # self-tests (no window)
 python -m PyInstaller Onyx.spec   # build dist\Onyx.exe
 ```
 
-## Credits
-
-- 3D models from Sketchfab ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)): "Playstation 5 Dualsense" by AHarmlessPotato,
-  "DualShock 4 PlayStation Controller" by shaielwolf, "Black XBOX Controller" by CREATRBOI, "Wireless gaming headset with microphone" by NABEEL619,
-  "PC wireless mouse" by che_be, "AirPods Pro" by Jed Falcone, "Logitech mechanical gaming keyboard" by BlackCube.
-- Bundled: [HeadsetControl](https://github.com/Sapd/HeadsetControl) (GPL-3.0), [three.js](https://threejs.org) (MIT), [Inter](https://rsms.me/inter/) (OFL).
-- Device protocols from [Solaar](https://github.com/pwr-Solaar/Solaar), [rivalcfg](https://github.com/flozz/rivalcfg),
-  [dualshock-tools](https://github.com/dualshock-tools/dualshock-tools.github.io), [Wireless-Device-Battery-Monitor](https://github.com/krisgfx9/Wireless-Device-Battery-Monitor)
-  and [razer-blackshark-v2-hyperspeed-webhid](https://github.com/justik13/razer-blackshark-v2-hyperspeed-webhid).
-
 ## Legal
 
 Onyx is free software under the [GPL-3.0](LICENSE). It is not affiliated with Sony, Microsoft, Nintendo, Logitech, Razer, SteelSeries, Corsair, HP/HyperX or any
 other brand named here; their names are only used to say which devices work.
+Bundled third-party material and its licenses: [NOTICE.txt](NOTICE.txt).

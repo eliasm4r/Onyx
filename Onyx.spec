@@ -5,7 +5,7 @@ a = Analysis(
     ['battery_tray.py'],
     pathex=[],
     binaries=[],
-    datas=[('ui', 'ui'), ('bin', 'bin'), ('icon.ico', '.')],
+    datas=[('ui', 'ui'), ('bin', 'bin'), ('icon.ico', '.'), ('NOTICE.txt', '.')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},

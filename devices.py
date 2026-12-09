@@ -745,7 +745,6 @@ def read_steelseries():
 
 
 # ---------------------------------------------------------------- Razer BlackShark V2 HyperSpeed (dongle MediaTek, protocole propre)
-# Rétro-ingénierie : github.com/justik13/razer-blackshark-v2-hyperspeed-webhid, github.com/arkady-emelyanov/blackshark-battery
 BLACKSHARK = {0x056E: 0x00, 0x0565: 0x80, 0x0566: 0x80}   # câble (préféré : le dongle se tait quand le câble est branché), dongles
 _bs_seq = [0]
 BS_TRACE = []   # derniers échanges, pour le rapport de diagnostic

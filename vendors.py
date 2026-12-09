@@ -1,6 +1,4 @@
 """Souris, claviers et casques « de niche » lus directement sur leur dongle.
-Protocoles repris de projets open source qui les ont rétro-conçus (voir README, Credits) :
-krisgfx9/Wireless-Device-Battery-Monitor, deepfry666/jige-battery, Gabrielfch/taskbar-battery-widget.
 Chaque famille : match(d) sur hid.enumerate(), query(h, pid) -> (pct, en charge) | OFF (appareil éteint / en veille) | None.
 Une réponse n'est acceptée que si elle correspond exactement à la requête (écho, somme de contrôle)."""
 import time
@@ -95,7 +93,7 @@ def q_hx(h, pid):
 
 # ---------------------------------------------------------------- Kysona / Compx 17 octets (Redragon, VXE R1, Attack Shark, Hitscan, Pulsar XS-1, G-Wolves, HECATE)
 KYS_CABLE = {0xF55E, 0xF58C, 0xF58F, 0xF506, 0xFB43, 0x1272, 0x103F}
-# VXE MAD R / MAD R+ (8K 1040, 1K 104D, câble 103F) et R1 SE (10C9), d'après madr (dkbednarczyk/madr) : même trame,
+# VXE MAD R / MAD R+ (8K 1040, 1K 104D, câble 103F) et R1 SE (10C9) : même trame,
 # mais pas de question « souris reliée » (commande 03) ; endormie = tension (octets 8-9) à zéro
 VXE = {0x1040: 'VXE MAD R', 0x104D: 'VXE MAD R', 0x103F: 'VXE MAD R', 0x10C9: 'VXE R1 SE'}
 

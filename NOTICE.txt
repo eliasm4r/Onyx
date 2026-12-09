@@ -1,0 +1,14 @@
+Third-party material bundled with Onyx
+
+3D models (Sketchfab, CC BY 4.0, https://creativecommons.org/licenses/by/4.0/):
+  "Playstation 5 Dualsense" by AHarmlessPotato
+  "DualShock 4 PlayStation Controller" by shaielwolf
+  "Black XBOX Controller" by CREATRBOI
+  "Wireless gaming headset with microphone" by NABEEL619
+  "PC wireless mouse" by che_be
+  "AirPods Pro" by Jed Falcone
+  "Logitech mechanical gaming keyboard" by BlackCube
+
+HeadsetControl (GPL-3.0, https://github.com/Sapd/HeadsetControl), see bin/HEADSETCONTROL-LICENSE.txt
+three.js (MIT, Copyright 2010-2023 Three.js Authors)
+Inter font (SIL Open Font License 1.1, https://rsms.me/inter/)
