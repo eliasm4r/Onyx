@@ -359,8 +359,43 @@ except OSError:
     _xinput = None
 
 
+try:   # Windows.Gaming.Input : vrai pourcentage (mWh restants / pleine charge) et état de charge
+    from winrt.windows.gaming.input import Gamepad, RawGameController
+    from winrt.windows.system.power import BatteryStatus
+    Gamepad.add_gamepad_added(lambda *a: None)       # s'abonner fait remplir la liste par Windows en arrière-plan
+except Exception:
+    Gamepad = None
+
+
+def parse_battery_report(remaining, full, status):
+    """(pct, en charge) depuis un BatteryReport ; None si pas de batterie (manette filaire) ou valeurs absentes."""
+    if status == 0 or remaining is None or not full:   # BatteryStatus.NOT_PRESENT
+        return None
+    return min(100, round(100 * remaining / full)), status == 3   # BatteryStatus.CHARGING
+
+
+def read_xbox_precise():
+    out = []
+    for g in Gamepad.gamepads if Gamepad else ():
+        raw = RawGameController.from_game_controller(g)
+        if raw and raw.hardware_vendor_id in (SONY, NINTENDO):   # déjà lues par leurs propres sources
+            continue
+        r = g.try_get_battery_report()
+        p = r and parse_battery_report(r.remaining_capacity_in_milliwatt_hours, r.full_charge_capacity_in_milliwatt_hours, int(r.status))
+        if p:
+            out.append(p)
+    return out
+
+
 def read_xbox():
-    """XInput ne donne que 4 niveaux (vide/faible/moyen/plein) : pourcentages approximatifs."""
+    """Windows.Gaming.Input si disponible ; sinon XInput, qui ne donne que 4 niveaux (vide/faible/moyen/plein)."""
+    try:
+        precise = read_xbox_precise()
+    except Exception:
+        LOG.append(traceback.format_exc())
+        precise = []
+    if precise:
+        return [dev(f'xbox:{i}', 'xbox', '@xbox', '@wireless', pct, chg, hours=30) for i, (pct, chg) in enumerate(precise)]
     out = []
     for i in range(4) if _xinput else ():
         info = XINPUT_BATTERY_INFORMATION()
@@ -700,6 +735,12 @@ def self_test():
     d4b = ds4_report(True, light=(5, 6, 7))
     assert len(d4b) == 78 and d4b[:2] == bytes([0x11, 0xC0]) and d4b[3] == 0x02 and d4b[8:11] == bytes([5, 6, 7])
     assert int.from_bytes(d4b[74:], 'little') == zlib.crc32(b'\xa2' + d4b[:74])
+    # Xbox : rapport de batterie Windows.Gaming.Input
+    assert parse_battery_report(1200, 2400, 1) == (50, False) and parse_battery_report(2400, 2400, 3) == (100, True)
+    assert parse_battery_report(2500, 2400, 2) == (100, False)          # usure : jamais plus de 100 %
+    assert parse_battery_report(None, None, 0) is None and parse_battery_report(10, 0, 1) is None
+    assert not Gamepad or (int(BatteryStatus.CHARGING), int(BatteryStatus.NOT_PRESENT)) == (3, 0)
+    assert isinstance(read_xbox(), list)
     # Switch
     assert parse_switch([0x30, 0, 0x91]) == (100, True)    # 8 plein + en charge
     assert parse_switch([0x21, 0, 0x40]) == (40, False)

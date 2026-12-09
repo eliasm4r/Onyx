@@ -105,7 +105,11 @@
   "u_body": "Onyx {v} est prêt. Un clic et Onyx se met à jour puis redémarre.",
   "u_install": "Mettre à jour",
   "u_later": "Plus tard",
-  "u_busy": "Mise à jour…"
+  "u_busy": "Mise à jour…",
+  "theme": "Thème",
+  "theme_system": "Système",
+  "theme_dark": "Sombre",
+  "theme_light": "Clair"
  },
  "en": {
   "_name": "English",
@@ -213,7 +217,11 @@
   "u_body": "Onyx {v} is ready. One click and Onyx updates and restarts.",
   "u_install": "Update now",
   "u_later": "Later",
-  "u_busy": "Updating…"
+  "u_busy": "Updating…",
+  "theme": "Theme",
+  "theme_system": "System",
+  "theme_dark": "Dark",
+  "theme_light": "Light"
  },
  "es": {
   "_name": "Español",
@@ -321,7 +329,11 @@
   "u_body": "Onyx {v} está listo. Un clic y Onyx se actualiza y se reinicia.",
   "u_install": "Actualizar",
   "u_later": "Más tarde",
-  "u_busy": "Actualizando…"
+  "u_busy": "Actualizando…",
+  "theme": "Tema",
+  "theme_system": "Sistema",
+  "theme_dark": "Oscuro",
+  "theme_light": "Claro"
  },
  "de": {
   "_name": "Deutsch",
@@ -429,7 +441,11 @@
   "u_body": "Onyx {v} ist bereit. Ein Klick und Onyx aktualisiert sich und startet neu.",
   "u_install": "Jetzt aktualisieren",
   "u_later": "Später",
-  "u_busy": "Wird aktualisiert…"
+  "u_busy": "Wird aktualisiert…",
+  "theme": "Design",
+  "theme_system": "System",
+  "theme_dark": "Dunkel",
+  "theme_light": "Hell"
  },
  "it": {
   "_name": "Italiano",
@@ -537,7 +553,11 @@
   "u_body": "Onyx {v} è pronto. Un clic e Onyx si aggiorna e si riavvia.",
   "u_install": "Aggiorna",
   "u_later": "Più tardi",
-  "u_busy": "Aggiornamento…"
+  "u_busy": "Aggiornamento…",
+  "theme": "Tema",
+  "theme_system": "Sistema",
+  "theme_dark": "Scuro",
+  "theme_light": "Chiaro"
  },
  "pt": {
   "_name": "Português",
@@ -645,6 +665,10 @@
   "u_body": "O Onyx {v} está pronto. Um clique e o Onyx atualiza-se e reinicia.",
   "u_install": "Atualizar",
   "u_later": "Mais tarde",
-  "u_busy": "A atualizar…"
+  "u_busy": "A atualizar…",
+  "theme": "Tema",
+  "theme_system": "Sistema",
+  "theme_dark": "Escuro",
+  "theme_light": "Claro"
  }
 }

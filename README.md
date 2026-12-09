@@ -46,6 +46,7 @@ No account, no driver, no window in your way: one icon next to the clock.
   mic LED, rumble test, turn a Bluetooth controller off. Headsets supported by HeadsetControl: sidetone, lights, auto sleep, equaliser.
 - **Rename, hide or forget** any device, from its settings page (the sliders button).
 - **Preferences** for every notification, thresholds, the red dot on the icon, the 3D animation and more (gear button or right-click → Preferences).
+- **Light and dark theme**, or follow Windows.
 - **Six languages:** English, French, Spanish, German, Italian, Portuguese. Follows Windows, changeable from the welcome panel or the menu.
 - **Updates itself:** when a new version is out, the panel says so and one click installs it.
 - **Light on your PC.** Devices are read every 5 seconds (each read takes a few milliseconds); the panel only draws while it is open.
@@ -110,7 +111,7 @@ settings, then quits; delete `Onyx.exe` afterwards.
 |---|---|---|---|
 | PlayStation DualSense, DualSense Edge | USB, Bluetooth | 10 % steps | yes |
 | PlayStation DualShock 4 | USB, Bluetooth, Sony wireless adapter | 10 % steps | yes |
-| Xbox controllers | Xbox Wireless (XInput) | 4 steps (empty, low, medium, full) | no |
+| Xbox controllers | Xbox Wireless, Bluetooth (Windows.Gaming.Input) | exact (4 steps on older setups, through XInput) | yes |
 | Nintendo Switch Pro Controller, Joy-Con | USB, Bluetooth | 5 steps | yes |
 | HyperX Cloud III S Wireless | 2.4 GHz dongle | exact | yes |
 | SteelSeries, Logitech G, Corsair, Roccat… headsets | 2.4 GHz dongle, via [HeadsetControl](https://github.com/Sapd/HeadsetControl) | exact | yes |
@@ -141,7 +142,8 @@ Bluetooth devices only show up if Windows itself shows their battery in *Setting
 
 <br>
 
-Windows only reports four levels for Xbox controllers (empty, low, medium, full). Onyx shows the middle of each step.
+Onyx asks Windows for the exact battery level of Xbox controllers. When Windows cannot give it (rare, older drivers),
+Onyx falls back to the old XInput reading, which only has four levels (empty, low, medium, full).
 
 </details>
 

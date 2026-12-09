@@ -23,7 +23,7 @@ u32.MonitorFromPoint.argtypes, u32.MonitorFromPoint.restype = [wintypes.POINT, w
 
 # ---------------------------------------------------------------- réglages et langue
 PREFS = dict(notify_low=True, notify_critical=True, notify_full=True, notify_connect=True, low=20, critical=10,
-             game_mode=True, red_dot=True, spin=True, light_battery=False, auto_update=True, show_off=True)
+             game_mode=True, red_dot=True, spin=True, theme='system', light_battery=False, auto_update=True, show_off=True)
 I18N = json.load(open(os.path.join(HERE, 'ui', 'i18n.json'), encoding='utf-8'))
 LANGS = {0x0C: 'fr', 0x09: 'en', 0x0A: 'es', 0x07: 'de', 0x10: 'it', 0x16: 'pt'}   # langue principale Windows -> code
 settings = {}
@@ -49,6 +49,18 @@ def tr(s):
 
 def prefs():
     return dict(PREFS, **settings.get('prefs', {}))
+
+
+def light_theme():
+    """Thème clair choisi, ou « Système » et Windows en mode clair pour les applis."""
+    theme = prefs()['theme']
+    if theme != 'system':
+        return theme == 'light'
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize') as k:
+            return winreg.QueryValueEx(k, 'AppsUseLightTheme')[0] == 1
+    except OSError:
+        return False
 
 
 # ---------------------------------------------------------------- appareils
@@ -442,6 +454,8 @@ class Panel:
     def set_pref(self, name, value):
         if name == 'autostart':
             set_autostart(bool(value))
+        elif name == 'theme' and value not in ('system', 'dark', 'light'):
+            return
         elif name in PREFS:
             settings['prefs'][name] = type(PREFS[name])(value)
             save_settings()
@@ -717,7 +731,7 @@ def main():
     icon = TrayIcon('onyx', make_icon([]), 'Onyx', build_menu())
     window = webview.create_window('Onyx', os.path.join(HERE, 'ui', 'panel.html'), js_api=panel, width=WIDTH, height=330,
                                    frameless=True, hidden=True, on_top=True, resizable=False,
-                                   background_color='#1F1F22')
+                                   background_color='#F4F4F7' if light_theme() else '#1F1F22')   # pas d'éclair sombre en thème clair
     window.events.loaded += panel.on_loaded
     webview.start(poll_loop, http_server=True)
 
@@ -734,6 +748,10 @@ def self_test():
     assert tr('@wireless') == 'Kabellos'
     settings['lang'] = 'fr'
     assert system_lang() in I18N
+    assert light_theme() in (True, False)
+    settings['prefs']['theme'] = 'light'
+    assert light_theme()
+    settings['prefs'].pop('theme')
     low = lambda devs: make_icon(devs).getpixel((52, 11))[:3] == LOW
     assert make_icon([]).size == (64, 64) and not low([])
     assert low([dict(on=True, pct=15)]) and not low([dict(on=True, pct=15, chg=True)]) and not low([dict(on=False, pct=0)])

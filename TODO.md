@@ -19,7 +19,7 @@
 - [x] N'importe quel casque 2,4 GHz : HeadsetControl inclus dans l'exe, casque inconnu affiché avec son nom et « Batterie non lisible »
 - [ ] Manette PS4 : à tester en vrai (USB + Bluetooth + adaptateur) — **bloqué : pas de manette ici**
 - [ ] Bluetooth : l'état « en charge » n'est pas lu — **sauté : Windows ne l'expose pas** (seul le % existe)
-- [ ] Xbox : Windows.Gaming.Input pour un % plus précis — **sauté : demande une dépendance WinRT** ; XInput reste à 4 niveaux
+- [x] Xbox : % exact et état de charge via Windows.Gaming.Input (paquets pywinrt), XInput à 4 niveaux en secours — **à tester avec une vraie manette**
 - [x] Switch Pro, Joy-Con (8BitDo en mode Switch passe par le même code)
 - [x] Souris / claviers / casques Razer ; SteelSeries et Corsair : casques via HeadsetControl
 - [ ] Souris SteelSeries et Corsair — **sauté : protocole propre à chaque modèle, pas de matériel pour tester**
@@ -42,7 +42,7 @@
 - [x] Icône visible par défaut (Windows 11, `IsPromoted`, une seule fois au premier lancement)
 - [x] Mise à jour auto : vérification au lancement, panneau assombri « Mise à jour disponible » → un clic télécharge, remplace l'exe et redémarre
 - [x] Barre des tâches en haut / à gauche / 2e écran : le panneau s'ouvre dans le bon coin du bon écran
-- [ ] (idée) Thème clair — **pas fait**
+- [x] Thème clair / sombre / Système (Préférences → Affichage)
 
 ## À vérifier sur le PC (non testé en headless)
 - Ouvrir le vrai panneau (pywebview) : boutons engrenage / curseurs, pages, menu clic droit

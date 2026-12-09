@@ -3,3 +3,9 @@ pywebview==6.2.1
 hidapi==0.15.0
 pillow==13.0.0
 pyinstaller==6.22.3
+winrt-runtime==4.2.1
+winrt-Windows.Gaming.Input==4!10.0.28000.2957
+winrt-Windows.System.Power==4!10.0.28000.2957
+winrt-Windows.Devices.Power==4!10.0.28000.2957
+winrt-Windows.Foundation==4!10.0.28000.2957
+winrt-Windows.Foundation.Collections==4!10.0.28000.2957

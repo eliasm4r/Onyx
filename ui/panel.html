@@ -7,16 +7,20 @@
      "Black XBOX Controller" CREATRBOI, "Wireless gaming headset with microphone" NABEEL619, "PC wireless mouse" che_be,
      "AirPods Pro" Jed Falcone, "Logitech mechanical gaming keyboard" BlackCube -->
 <style>
-:root{ --low:#ff5c82; --ok:#6ccb5f; --fill:#ecebf1; --text:#f3f1f8; --muted:#8e8a99; --line:rgba(255,255,255,.06); }
+:root{ --fg:255,255,255; --bg:#1c1c1f; --bg2:#2b2b30; --card:#26262a; --on:#141416; --hi:#fff; --icon:#e4e1ec;
+  --low:#ff5c82; --ok:#6ccb5f; --fill:#ecebf1; --text:#f3f1f8; --muted:#8e8a99; --line:rgba(var(--fg),.06); }
+/* thème clair : mêmes règles, autres valeurs (classe posée par setState selon la préférence ou Windows) */
+:root.light{ --fg:0,0,0; --bg:#f4f4f7; --bg2:#ffffff; --card:#ffffff; --on:#ffffff; --hi:#000; --icon:#3a3744;
+  --low:#d92f5a; --ok:#3f9f34; --fill:#4a4656; --text:#18171c; --muted:#6b6777; --line:rgba(0,0,0,.08); }
 *{box-sizing:border-box;margin:0}
-html,body{background:#1c1c1f;color:var(--text);overflow:hidden;user-select:none;cursor:default;
+html,body{background:var(--bg);color:var(--text);overflow:hidden;user-select:none;cursor:default;
   font:13px/1.35 Inter,"Segoe UI",system-ui,sans-serif;font-feature-settings:"cv11","ss01";-webkit-font-smoothing:antialiased}
 @font-face{font-family:Inter;src:url(fonts/inter.woff2) format("woff2");font-weight:100 900;font-display:block}
 
 /* --- en-tête : appareil sélectionné --- */
-.hero{position:relative;height:262px;background:radial-gradient(ellipse 80% 45% at 50% 62%,#2b2b30 0%,#1c1c1f 70%)}
+.hero{position:relative;height:262px;background:radial-gradient(ellipse 80% 45% at 50% 62%,var(--bg2) 0%,var(--bg) 70%)}
 .hero canvas{position:absolute;inset:0;width:100%;height:100%}
-.glyph{position:absolute;left:50%;top:46%;width:92px;height:92px;transform:translate(-50%,-50%);color:#d6d3de;display:none}
+.glyph{position:absolute;left:50%;top:46%;width:92px;height:92px;transform:translate(-50%,-50%);color:var(--icon);display:none}
 .hero.flat .glyph{display:block}
 .hero.flat canvas{visibility:hidden}
 .top{position:absolute;left:18px;top:16px;right:18px}
@@ -33,27 +37,27 @@ html,body{background:#1c1c1f;color:var(--text);overflow:hidden;user-select:none;
 .sw{display:flex;gap:7px;padding-bottom:3px}
 .hero.flat .sw{display:none}
 .sw button{width:15px;height:15px;padding:0;border:0;border-radius:50%;background:var(--c);cursor:pointer;
-  box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
-.sw button.on{box-shadow:0 0 0 2px #1c1c1f,0 0 0 3.5px var(--text)}
+  box-shadow:inset 0 0 0 1px rgba(var(--fg),.16)}
+.sw button.on{box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px var(--text)}
 .sw button:focus-visible{outline:2px solid var(--text);outline-offset:3px}
 
 /* --- liste --- */
 .list{padding:6px 8px 8px;border-top:1px solid var(--line)}
 .row{cursor:pointer;position:relative;display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:12px;padding:8px;border-radius:8px;transition:background .15s}
-.row:hover{background:rgba(255,255,255,.035)}
-.row.sel{background:rgba(255,255,255,.06)}
-.tile{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;background:rgba(255,255,255,.06)}
-.tile svg{width:18px;height:18px;color:#e4e1ec}
+.row:hover{background:rgba(var(--fg),.035)}
+.row.sel{background:rgba(var(--fg),.06)}
+.tile{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;background:rgba(var(--fg),.06)}
+.tile svg{width:18px;height:18px;color:var(--icon)}
 .meta{min-width:0}
 .meta b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .meta span{font-size:12px;color:var(--muted)}
 .val{display:flex;align-items:center;gap:9px;font-variant-numeric:tabular-nums;font-weight:600}
-.batt{position:relative;width:26px;height:13px;border:1.5px solid rgba(255,255,255,.45);border-radius:3.5px;padding:1.5px}
-.batt::after{content:"";position:absolute;right:-4px;top:3.5px;width:2px;height:4px;border-radius:0 1px 1px 0;background:rgba(255,255,255,.45)}
+.batt{position:relative;width:26px;height:13px;border:1.5px solid rgba(var(--fg),.45);border-radius:3.5px;padding:1.5px}
+.batt::after{content:"";position:absolute;right:-4px;top:3.5px;width:2px;height:4px;border-radius:0 1px 1px 0;background:rgba(var(--fg),.45)}
 .batt i{display:block;height:100%;border-radius:1.5px;background:var(--fill)}
 .row.chg .batt i{background:var(--ok)}
 .batt svg{position:absolute;left:50%;top:50%;width:11px;height:11px;transform:translate(-50%,-50%);color:#fff;
-  filter:drop-shadow(0 0 1px #1c1c1f) drop-shadow(0 0 1px #1c1c1f);display:none}
+  filter:drop-shadow(0 0 1px var(--bg)) drop-shadow(0 0 1px var(--bg));display:none}
 .row.chg .batt svg{display:block}
 .row.low .val{color:var(--low)}
 .row.low .batt i{background:var(--low)}
@@ -72,29 +76,29 @@ body.welcome .row{padding:6px 8px;gap:11px;grid-template-columns:30px 1fr auto}
 body.welcome .tile{width:30px;height:30px;border-radius:8px}
 body.welcome .tile svg{width:16px;height:16px}
 .whead{position:relative;overflow:hidden;padding:14px 16px 12px}
-.whead .mark{position:absolute;right:-34px;top:-42px;width:150px;height:150px;opacity:.05;pointer-events:none}
+.whead .mark{color:var(--text);position:absolute;right:-34px;top:-42px;width:150px;height:150px;opacity:.05;pointer-events:none}
 .whead .bar{position:relative;display:flex;align-items:center;gap:10px}
 .whead h1{display:flex;align-items:center;gap:10px;margin-right:auto;font:800 italic 19px Inter,"Segoe UI",sans-serif;letter-spacing:.06em}
 .whead h1 img{width:28px;height:28px}
-.whead .pill{font-size:11.5px;font-weight:600;color:var(--text);padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.08);white-space:nowrap}
+.whead .pill{font-size:11.5px;font-weight:600;color:var(--text);padding:3px 9px;border-radius:999px;background:rgba(var(--fg),.08);white-space:nowrap}
 .whead p{position:relative;margin-top:8px;font-size:12px;color:var(--muted)}
 .wfoot{align-items:center;justify-content:space-between;gap:12px;padding:10px 12px 12px 16px;border-top:1px solid var(--line)}
 .wfoot label{display:flex;align-items:center;gap:9px;font-size:12.5px;cursor:pointer}
-.wfoot input{appearance:none;width:16px;height:16px;margin:0;border:1.5px solid rgba(255,255,255,.4);border-radius:4px;cursor:pointer;display:grid;place-items:center}
+.wfoot input{appearance:none;width:16px;height:16px;margin:0;border:1.5px solid rgba(var(--fg),.4);border-radius:4px;cursor:pointer;display:grid;place-items:center}
 .wfoot input:checked{background:var(--text);border-color:var(--text)}
-.wfoot input:checked::after{content:"";width:8px;height:4.5px;border:solid #1c1c1f;border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)}
+.wfoot input:checked::after{content:"";width:8px;height:4.5px;border:solid var(--bg);border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)}
 .wfoot input:focus-visible,.wfoot button:focus-visible{outline:2px solid var(--text);outline-offset:2px}
-.wfoot button{border:0;padding:9px 18px;background:var(--text);color:#141416;font:800 italic 12.5px Inter,"Segoe UI",sans-serif;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;
+.wfoot button{border:0;padding:9px 18px;background:var(--text);color:var(--on);font:800 italic 12.5px Inter,"Segoe UI",sans-serif;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;
   clip-path:polygon(9px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 9px)}   /* coins coupés comme la lame */
-.wfoot button:hover{background:#fff}
-.whead select{font:600 11.5px Inter,"Segoe UI",sans-serif;color:var(--text);padding:3px 6px;border:0;border-radius:999px;background:rgba(255,255,255,.08);cursor:pointer}
-.whead select option,.pbody select option{background:#26262a}
+.wfoot button:hover{background:var(--hi)}
+.whead select{font:600 11.5px Inter,"Segoe UI",sans-serif;color:var(--text);padding:3px 6px;border:0;border-radius:999px;background:rgba(var(--fg),.08);cursor:pointer}
+.whead select option,.pbody select option{background:var(--card)}
 
 /* --- boutons de l'en-tête --- */
 .top{right:84px}
 .tools{position:absolute;right:12px;top:11px;display:flex;gap:2px;z-index:1}
 .ib{width:30px;height:30px;display:grid;place-items:center;padding:0;border:0;border-radius:8px;background:none;color:var(--muted);cursor:pointer}
-.ib:hover{background:rgba(255,255,255,.07);color:var(--text)}
+.ib:hover{background:rgba(var(--fg),.07);color:var(--text)}
 .ib:focus-visible,.pbody :focus-visible{outline:2px solid var(--text);outline-offset:1px}
 .ib svg{width:17px;height:17px}
 
@@ -105,30 +109,30 @@ body.paged .page{display:block}
 .phead{display:flex;align-items:center;gap:6px;padding:10px 12px 8px 8px;border-bottom:1px solid var(--line)}
 .phead b{font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pbody{max-height:520px;overflow-y:auto;padding:4px 14px 14px}
-.pbody::-webkit-scrollbar{width:6px}.pbody::-webkit-scrollbar-thumb{background:rgba(255,255,255,.15);border-radius:3px}
+.pbody::-webkit-scrollbar{width:6px}.pbody::-webkit-scrollbar-thumb{background:rgba(var(--fg),.15);border-radius:3px}
 .pbody h2{margin:14px 0 4px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .opt{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:34px;font-size:12.5px}
 .opt span{min-width:0}
-.pbody input[type=text]{width:100%;margin-top:4px;padding:8px 10px;border:1px solid rgba(255,255,255,.12);border-radius:8px;background:rgba(255,255,255,.04);color:var(--text);font:inherit}
-.pbody input[type=text]:focus{outline:none;border-color:rgba(255,255,255,.4)}
-.pbody select{padding:5px 8px;border:1px solid rgba(255,255,255,.12);border-radius:7px;background:#26262a;color:var(--text);font:inherit;font-size:12px;cursor:pointer}
+.pbody input[type=text]{width:100%;margin-top:4px;padding:8px 10px;border:1px solid rgba(var(--fg),.12);border-radius:8px;background:rgba(var(--fg),.04);color:var(--text);font:inherit}
+.pbody input[type=text]:focus{outline:none;border-color:rgba(var(--fg),.4)}
+.pbody select{padding:5px 8px;border:1px solid rgba(var(--fg),.12);border-radius:7px;background:var(--card);color:var(--text);font:inherit;font-size:12px;cursor:pointer}
 .pbody input[type=range]{width:130px;accent-color:var(--text)}
-.tg{appearance:none;flex:none;position:relative;width:34px;height:20px;margin:0;border-radius:999px;background:rgba(255,255,255,.16);cursor:pointer;transition:background .15s}
+.tg{appearance:none;flex:none;position:relative;width:34px;height:20px;margin:0;border-radius:999px;background:rgba(var(--fg),.16);cursor:pointer;transition:background .15s}
 .tg::after{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .15s}
 .tg:checked{background:var(--ok)}.tg:checked::after{transform:translateX(14px)}
 .tg:disabled{opacity:.4;cursor:default}
 .seg{display:flex;gap:3px}
-.seg button{min-width:28px;padding:4px 7px;border:0;border-radius:6px;background:rgba(255,255,255,.07);color:var(--text);font:inherit;font-size:11.5px;cursor:pointer}
-.seg button.on{background:var(--text);color:#141416}
+.seg button{min-width:28px;padding:4px 7px;border:0;border-radius:6px;background:rgba(var(--fg),.07);color:var(--text);font:inherit;font-size:11.5px;cursor:pointer}
+.seg button.on{background:var(--text);color:var(--on)}
 .dots{display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:6px 0 4px}
-.dots button{width:20px;height:20px;padding:0;border:0;border-radius:50%;background:var(--c);cursor:pointer;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
-.dots button.on{box-shadow:0 0 0 2px #1c1c1f,0 0 0 3.5px var(--text)}
+.dots button{width:20px;height:20px;padding:0;border:0;border-radius:50%;background:var(--c);cursor:pointer;box-shadow:inset 0 0 0 1px rgba(var(--fg),.2)}
+.dots button.on{box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px var(--text)}
 .dots button.none{background:conic-gradient(#ff4040,#ffd040,#40ff70,#40c0ff,#a040ff,#ff4040)}
 .dots input[type=color]{width:22px;height:22px;padding:0;border:0;background:none;cursor:pointer}
 .dots.disabled{opacity:.35;pointer-events:none}
 .hint{font-size:11.5px;color:var(--muted);margin-top:2px}
-.btn{display:block;width:100%;margin-top:8px;padding:8px 10px;border:0;border-radius:8px;background:rgba(255,255,255,.07);color:var(--text);font:inherit;font-size:12.5px;text-align:left;cursor:pointer}
-.btn:hover{background:rgba(255,255,255,.11)}
+.btn{display:block;width:100%;margin-top:8px;padding:8px 10px;border:0;border-radius:8px;background:rgba(var(--fg),.07);color:var(--text);font:inherit;font-size:12.5px;text-align:left;cursor:pointer}
+.btn:hover{background:rgba(var(--fg),.11)}
 .btn.danger{color:var(--low)}
 .btn.small{display:inline-block;width:auto;margin:0;padding:4px 10px;font-size:11.5px}
 .ver{margin-top:12px;font-size:11px;color:var(--muted);text-align:center}
@@ -136,12 +140,12 @@ body.paged .page{display:block}
 /* --- mise à jour : le panneau s'assombrit, une carte propose de mettre à jour --- */
 .upd{position:fixed;inset:0;z-index:5;display:none;place-items:center;padding:18px;background:rgba(8,8,10,.72);backdrop-filter:blur(3px)}
 body.update .upd{display:grid}
-.upd .card{width:100%;padding:18px 16px 14px;border-radius:12px;background:#26262b;box-shadow:0 10px 40px rgba(0,0,0,.5);text-align:center}
+.upd .card{width:100%;padding:18px 16px 14px;border-radius:12px;background:var(--card);box-shadow:0 10px 40px rgba(0,0,0,.5);text-align:center}
 .upd .card img{width:38px;height:38px}
 .upd b{display:block;margin-top:8px;font-size:15px}
 .upd p{margin:6px 0 14px;font-size:12px;color:var(--muted)}
 .upd button{display:block;width:100%;padding:9px;border:0;border-radius:8px;font:600 12.5px Inter,"Segoe UI",sans-serif;cursor:pointer}
-#uGo{background:var(--text);color:#141416}#uGo:disabled{opacity:.6;cursor:default}
+#uGo{background:var(--text);color:var(--on)}#uGo:disabled{opacity:.6;cursor:default}
 #uLater{margin-top:6px;background:none;color:var(--muted)}
 </style>
 </head>
@@ -162,7 +166,7 @@ body.update .upd{display:grid}
 <div class="whead">
   <svg class="mark" viewBox="0 0 256 256" aria-hidden="true"><defs><mask id="wmk"><rect width="256" height="256" fill="#fff"/>
     <rect x="-60" y="117" width="376" height="22" fill="#000" transform="rotate(-40 128 128)"/></mask></defs>
-    <path mask="url(#wmk)" fill="#fff" fill-rule="evenodd" d="M128 34L209.4 81V175L128 222L46.6 175V81Z M128 78L84.7 103V153L128 178L171.3 153V103Z"/></svg>
+    <path mask="url(#wmk)" fill="currentColor" fill-rule="evenodd" d="M128 34L209.4 81V175L128 222L46.6 175V81Z M128 78L84.7 103V153L128 178L171.3 153V103Z"/></svg>
   <div class="bar"><h1><img src="logo.svg" alt="">ONYX</h1><select id="wlang" aria-label="Language"></select><span class="pill" id="wsub">…</span></div>
   <p data-t="tagline"></p>
 </div>
@@ -319,9 +323,13 @@ $('sw').addEventListener('click', e => {
 });
 
 // appelé par Python : textes de la langue choisie, préférences, appareils masqués, mise à jour disponible
+const darkMq = matchMedia('(prefers-color-scheme: dark)');
+const applyTheme = () => document.documentElement.classList.toggle('light', S.prefs.theme === 'light' || (S.prefs.theme !== 'dark' && !darkMq.matches));
+darkMq.addEventListener('change', applyTheme);   // Windows passe en clair / sombre : on suit si « Système »
 window.setState = st => {
   const relang = st.lang !== S.lang; S = st;
   document.documentElement.lang = st.lang;
+  applyTheme();
   document.querySelectorAll('[data-t]').forEach(e => e.textContent = t(e.dataset.t));
   document.querySelectorAll('[data-ta]').forEach(e => { e.title = t(e.dataset.ta); e.setAttribute('aria-label', e.title); });
   $('wlang').innerHTML = Object.entries(st.langs).map(([c, n]) => `<option value="${c}" ${c === st.lang ? 'selected' : ''}>${esc(n)}</option>`).join('');
@@ -407,6 +415,7 @@ function renderPage(){
     const pv = n => n === 'autostart' ? S.autostart : S.prefs[n];
     b.innerHTML = opt(t('language'), select_('pLang', Object.entries(S.langs), S.lang)) +
       PREF_GROUPS.map(([g, names]) => `<h2>${t(g)}</h2>` + names.map(n => opt(t(n), toggle('p_' + n, pv(n)))).join('') +
+        (g === 'p_display' ? opt(t('theme'), select_('p_theme', ['system', 'dark', 'light'].map(v => [v, t('theme_' + v)]), S.prefs.theme)) : '') +
         (g === 'p_notifs' ? opt(t('low_at'), select_('p_low', [10, 15, 20, 25, 30, 40, 50].map(v => [v, v + ' %']), S.prefs.low)) +
                             opt(t('critical_at'), select_('p_critical', [5, 10, 15].map(v => [v, v + ' %']), S.prefs.critical)) : '')).join('') +
       (S.hidden.length ? `<h2>${t('hidden_devices')}</h2>` + S.hidden.map(h =>
@@ -415,6 +424,7 @@ function renderPage(){
        <div class="ver">Onyx ${esc(S.version)}</div>`;
     b.querySelectorAll('.tg').forEach(e => e.addEventListener('change', () => api()?.set_pref(e.id.slice(2), e.checked)));
     b.querySelectorAll('#p_low,#p_critical').forEach(e => e.addEventListener('change', () => api()?.set_pref(e.id.slice(2), +e.value)));
+    $('p_theme').addEventListener('change', e => api()?.set_pref('theme', e.target.value));
     $('pLang').addEventListener('change', e => api()?.set_lang(e.target.value));
     b.querySelectorAll('[data-unhide]').forEach(e => e.addEventListener('click', () => api()?.unhide(e.dataset.unhide)));
     $('pReport').addEventListener('click', () => api()?.report());
