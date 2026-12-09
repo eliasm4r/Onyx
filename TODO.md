@@ -70,3 +70,13 @@
 - [x] Panneau : fermeture immédiate en cliquant ailleurs, plus de clic ignoré pendant 0,4 s après une fermeture (clic sur l'icône reconnu par sa position)
 - [ ] Soumettre le manifeste winget à microsoft/winget-pkgs (`wingetcreate submit winget/manifests/e/eliasm4r/Onyx/0.3.0`) — **après la release, PR publique à ton nom : à faire par toi**
 
+## 6. Version 0.3.1 : plantages, raccourci, mise à jour
+- [x] **Plantage** `0xc0000374` (tas corrompu) : hidapi n'est pas sûr entre fils, `hid_enumerate` / `hid_open_path` libèrent une variable d'erreur globale. Un verrou autour des deux dans devices.py. Reproduit : sans verrou le test plante à chaque fois, avec il passe
+- [ ] Plantage chez le frère : récupérer son `%APPDATA%\Onyx\crash.log` pour confirmer que c'est le même — **pas reçu**
+- [x] **Raccourci bureau** : créé sans PowerShell (WScript.Shell via .NET, déjà dans l'exe), bureau lu par Windows (SHGetKnownFolderPath, OneDrive compris), drapeau `DesktopShortcut` posé seulement si le .lnk existe. Ceux que l'ancien code a ratés l'ont une fois
+- [x] **Mise à jour comme geng-fi** : vérifiée au lancement avant tout (4 s max), carte « Mise à jour d'Onyx 0.3.0 → 0.3.1 » au centre avec barre de progression, puis la nouvelle version s'ouvre seule ; fichier vidé sur disque avant l'échange ; `.old` gardé 30 s ; la nouvelle version attend que l'ancienne relâche le verrou ; chaque étape notée dans onyx.log. Testé de bout en bout (réussite et retour arrière) dans un dossier jetable
+- [ ] « ça rename pas » chez le frère : cause exacte inconnue sans son onyx.log (la 0.3.0 l'écrira maintenant à chaque étape)
+- [x] **Quoi de neuf** refait : carte avec le logo et la version, sections (Nouveau / Mises à jour / Corrigé), puces en cartes, gras, boutons « Notes complètes » et « Compris », 6 langues
+- [x] Release v0.3.1, manifestes Scoop et winget 0.3.1
+- [ ] Soumettre winget (`wingetcreate submit winget/manifests/e/eliasm4r/Onyx/0.3.1`) — à faire par toi
+

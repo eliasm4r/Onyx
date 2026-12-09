@@ -143,8 +143,14 @@
   "tray_device": "Appareil",
   "tray_none": "Aucun appareil connecté dont la batterie est lisible pour l'instant.",
   "auto_off": "Éteindre une manette Bluetooth inutilisée après",
-  "whats_new": "Quoi de neuf dans Onyx {v}",
-  "news": "Pourcentage dans la barre des tâches : une icône à la place du logo, ou une icône par appareil (Préférences → Affichage).\nUne manette Bluetooth peut s'éteindre toute seule quand personne n'y touche (Préférences → Manettes).\nOnyx s'installe aussi avec Scoop.\nCette page s'affiche une fois après chaque mise à jour."
+  "whats_new": "Quoi de neuf",
+  "news": "## Nouveau\n**Pourcentage dans la barre des tâches** : une icône à la place du logo, ou une par appareil (Préférences → Affichage).\nUne manette Bluetooth peut **s'éteindre toute seule** quand personne n'y touche (Préférences → Manettes).\n## Mises à jour\nAu lancement, Onyx **installe la nouvelle version avant de s'ouvrir**, avec une barre de progression.\nSi la nouvelle version ne démarre pas, l'ancienne revient toute seule.\n## Corrigé\nPlus de **plantage** quand plusieurs appareils USB sont lus en même temps.\nLe **raccourci Onyx** apparaît bien sur le bureau.\nLe panneau se ferme et se rouvre sans attendre.",
+  "up_title": "Mise à jour d'Onyx",
+  "up_versions": "Version {old} → {new}",
+  "up_hint": "Onyx s'ouvre tout seul quand c'est fini.",
+  "up_opening": "Ouverture de la nouvelle version…",
+  "whats_new_more": "Notes complètes",
+  "whats_new_ok": "Compris"
  },
  "en": {
   "_name": "English",
@@ -290,8 +296,14 @@
   "tray_device": "Device",
   "tray_none": "No connected device with a readable battery yet.",
   "auto_off": "Turn off an unused Bluetooth controller after",
-  "whats_new": "What's new in Onyx {v}",
-  "news": "Percentage in the taskbar: one icon in place of the logo, or one icon per device (Preferences → Display).\nA Bluetooth controller can turn itself off when nobody touches it (Preferences → Controllers).\nOnyx can also be installed with Scoop.\nThis page shows once after each update."
+  "whats_new": "What's new",
+  "news": "## New\n**Percentage in the taskbar**: one icon in place of the logo, or one per device (Preferences → Display).\nA Bluetooth controller can **turn itself off** when nobody touches it (Preferences → Controllers).\n## Updates\nAt launch, Onyx **installs the new version before opening**, with a progress bar.\nIf the new version doesn't start, the previous one comes back by itself.\n## Fixed\nNo more **crash** when several USB devices are read at the same time.\nThe **Onyx shortcut** now appears on the desktop.\nThe panel closes and opens again without waiting.",
+  "up_title": "Updating Onyx",
+  "up_versions": "Version {old} → {new}",
+  "up_hint": "Onyx opens by itself when it's done.",
+  "up_opening": "Opening the new version…",
+  "whats_new_more": "Full notes",
+  "whats_new_ok": "Got it"
  },
  "es": {
   "_name": "Español",
@@ -437,8 +449,14 @@
   "tray_device": "Dispositivo",
   "tray_none": "Todavía no hay ningún dispositivo conectado con batería legible.",
   "auto_off": "Apagar un mando Bluetooth sin usar tras",
-  "whats_new": "Novedades de Onyx {v}",
-  "news": "Porcentaje en la barra de tareas: un icono en lugar del logotipo, o un icono por dispositivo (Preferencias → Pantalla).\nUn mando Bluetooth puede apagarse solo cuando nadie lo toca (Preferencias → Mandos).\nOnyx también se instala con Scoop.\nEsta página aparece una vez tras cada actualización."
+  "whats_new": "Novedades",
+  "news": "## Nuevo\n**Porcentaje en la barra de tareas**: un icono en lugar del logotipo, o uno por dispositivo (Preferencias → Pantalla).\nUn mando Bluetooth puede **apagarse solo** cuando nadie lo toca (Preferencias → Mandos).\n## Actualizaciones\nAl iniciarse, Onyx **instala la nueva versión antes de abrirse**, con una barra de progreso.\nSi la nueva versión no arranca, la anterior vuelve sola.\n## Corregido\nSe acabaron los **cierres inesperados** al leer varios dispositivos USB a la vez.\nEl **acceso directo de Onyx** aparece en el escritorio.\nEl panel se cierra y se vuelve a abrir sin esperar.",
+  "up_title": "Actualizando Onyx",
+  "up_versions": "Versión {old} → {new}",
+  "up_hint": "Onyx se abre solo cuando termina.",
+  "up_opening": "Abriendo la nueva versión…",
+  "whats_new_more": "Notas completas",
+  "whats_new_ok": "Entendido"
  },
  "de": {
   "_name": "Deutsch",
@@ -584,8 +602,14 @@
   "tray_device": "Gerät",
   "tray_none": "Noch kein verbundenes Gerät mit lesbarem Akku.",
   "auto_off": "Unbenutzten Bluetooth-Controller ausschalten nach",
-  "whats_new": "Neu in Onyx {v}",
-  "news": "Prozentwert in der Taskleiste: ein Symbol statt des Logos oder ein Symbol pro Gerät (Einstellungen → Anzeige).\nEin Bluetooth-Controller kann sich selbst ausschalten, wenn ihn niemand benutzt (Einstellungen → Controller).\nOnyx lässt sich jetzt auch mit Scoop installieren.\nDiese Seite erscheint einmal nach jedem Update."
+  "whats_new": "Neuigkeiten",
+  "news": "## Neu\n**Prozentwert in der Taskleiste**: ein Symbol statt des Logos oder eines pro Gerät (Einstellungen → Anzeige).\nEin Bluetooth-Controller kann sich **selbst ausschalten**, wenn ihn niemand benutzt (Einstellungen → Controller).\n## Updates\nBeim Start **installiert Onyx die neue Version, bevor es sich öffnet**, mit Fortschrittsbalken.\nStartet die neue Version nicht, kommt die vorherige von selbst zurück.\n## Behoben\nKein **Absturz** mehr, wenn mehrere USB-Geräte gleichzeitig gelesen werden.\nDie **Onyx-Verknüpfung** erscheint jetzt auf dem Desktop.\nDas Panel schließt und öffnet sich ohne Wartezeit.",
+  "up_title": "Onyx wird aktualisiert",
+  "up_versions": "Version {old} → {new}",
+  "up_hint": "Onyx öffnet sich danach von selbst.",
+  "up_opening": "Neue Version wird geöffnet…",
+  "whats_new_more": "Alle Details",
+  "whats_new_ok": "Verstanden"
  },
  "it": {
   "_name": "Italiano",
@@ -731,8 +755,14 @@
   "tray_device": "Dispositivo",
   "tray_none": "Ancora nessun dispositivo collegato con batteria leggibile.",
   "auto_off": "Spegni un controller Bluetooth inutilizzato dopo",
-  "whats_new": "Novità di Onyx {v}",
-  "news": "Percentuale nella barra delle applicazioni: un'icona al posto del logo, o un'icona per dispositivo (Preferenze → Aspetto).\nUn controller Bluetooth può spegnersi da solo quando nessuno lo usa (Preferenze → Controller).\nOnyx si installa anche con Scoop.\nQuesta pagina appare una volta dopo ogni aggiornamento."
+  "whats_new": "Novità",
+  "news": "## Nuovo\n**Percentuale nella barra delle applicazioni**: un'icona al posto del logo, o una per dispositivo (Preferenze → Aspetto).\nUn controller Bluetooth può **spegnersi da solo** quando nessuno lo usa (Preferenze → Controller).\n## Aggiornamenti\nAll'avvio, Onyx **installa la nuova versione prima di aprirsi**, con una barra di avanzamento.\nSe la nuova versione non parte, quella precedente torna da sola.\n## Corretto\nNiente più **arresti anomali** quando si leggono più dispositivi USB insieme.\nIl **collegamento di Onyx** compare sul desktop.\nIl pannello si chiude e si riapre senza attese.",
+  "up_title": "Aggiornamento di Onyx",
+  "up_versions": "Versione {old} → {new}",
+  "up_hint": "Onyx si apre da solo quando ha finito.",
+  "up_opening": "Apertura della nuova versione…",
+  "whats_new_more": "Note complete",
+  "whats_new_ok": "Ho capito"
  },
  "pt": {
   "_name": "Português",
@@ -878,7 +908,13 @@
   "tray_device": "Dispositivo",
   "tray_none": "Ainda nenhum dispositivo ligado com bateria legível.",
   "auto_off": "Desligar um comando Bluetooth sem uso após",
-  "whats_new": "Novidades do Onyx {v}",
-  "news": "Percentagem na barra de tarefas: um ícone no lugar do logótipo, ou um ícone por dispositivo (Preferências → Aspeto).\nUm comando Bluetooth pode desligar-se sozinho quando ninguém lhe toca (Preferências → Comandos).\nO Onyx também se instala com o Scoop.\nEsta página aparece uma vez após cada atualização."
+  "whats_new": "Novidades",
+  "news": "## Novo\n**Percentagem na barra de tarefas**: um ícone no lugar do logótipo, ou um por dispositivo (Preferências → Aspeto).\nUm comando Bluetooth pode **desligar-se sozinho** quando ninguém lhe toca (Preferências → Comandos).\n## Atualizações\nAo iniciar, o Onyx **instala a nova versão antes de abrir**, com uma barra de progresso.\nSe a nova versão não arrancar, a anterior volta sozinha.\n## Corrigido\nAcabaram as **falhas** ao ler vários dispositivos USB ao mesmo tempo.\nO **atalho do Onyx** aparece no ambiente de trabalho.\nO painel fecha e volta a abrir sem esperar.",
+  "up_title": "A atualizar o Onyx",
+  "up_versions": "Versão {old} → {new}",
+  "up_hint": "O Onyx abre-se sozinho quando terminar.",
+  "up_opening": "A abrir a nova versão…",
+  "whats_new_more": "Notas completas",
+  "whats_new_ok": "Entendido"
  }
 }

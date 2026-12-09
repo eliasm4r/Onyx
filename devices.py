@@ -5,6 +5,29 @@ Une source qui plante ne casse jamais les autres (voir scan())."""
 import ctypes, json, os, re, subprocess, sys, threading, time, traceback, uuid, zlib
 from ctypes import wintypes
 import hid
+
+# hidapi n'est pas sûr entre fils : hid_enumerate et hid_open_path vident une variable d'erreur globale,
+# deux sources lues en même temps la libéraient deux fois -> tas corrompu (plantage 0xc0000374). Un seul à la fois.
+HID_LOCK = threading.Lock()
+_enumerate = hid.enumerate
+
+
+def _locked_enumerate(*a):
+    with HID_LOCK:
+        return _enumerate(*a)
+
+
+class _Device(hid.device):
+    def open_path(self, path):
+        with HID_LOCK:
+            return super().open_path(path)
+
+    def open(self, *a, **kw):
+        with HID_LOCK:
+            return super().open(*a, **kw)
+
+
+hid.enumerate, hid.device = _locked_enumerate, _Device   # vendors.py passe aussi par là
 import vendors
 
 LOG = []   # dernières erreurs, pour le rapport de diagnostic
@@ -1254,6 +1277,10 @@ def hid_summary():
 
 
 def self_test():
+    # sans HID_LOCK, ce test fait planter le processus (0xc0000374) : enumerate sans résultat écrit l'erreur globale
+    ts = [threading.Thread(target=lambda: [hid.enumerate(0x1B1C, 0x1234) for _ in range(800)]) for _ in range(8)]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
     IDLE.clear()
     bt = [0x31] + [128] * 4 + [0] * 73
     still = pad_input(bt, True)

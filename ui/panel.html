@@ -134,7 +134,18 @@ body.paged .page{display:block}
 .dots input[type=color].on{box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px var(--text)}
 .dots.disabled{opacity:.35;pointer-events:none}
 .hint{font-size:11.5px;color:var(--muted);margin-top:2px}
-.news{margin:8px 0 0;padding-left:18px;font-size:13px;line-height:1.45}.news li{margin:0 0 8px}
+/* --- quoi de neuf : en-tête avec le logo, sections, puces en cartes --- */
+.wn{display:flex;align-items:center;gap:12px;margin:6px 0 4px;padding:14px;border-radius:12px;background:radial-gradient(ellipse 90% 120% at 0% 0%,var(--bg2) 0%,rgba(var(--fg),.03) 70%)}
+.wn img{width:40px;height:40px;flex:none}
+.wn b{display:block;font-size:15px;font-weight:600}
+.wn span{display:inline-block;margin-top:4px;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:rgba(var(--fg),.08)}
+.news{list-style:none;margin:0;padding:0}
+.news li{position:relative;margin:0 0 6px;padding:9px 10px 9px 28px;border-radius:10px;background:rgba(var(--fg),.04);font-size:12.5px;line-height:1.45}
+.news li::before{content:'';position:absolute;left:12px;top:15px;width:6px;height:6px;border-radius:50%;background:var(--ok)}
+.news li b{font-weight:600}
+.wn-btns{display:flex;gap:8px;margin-top:12px}
+.wn-btns .btn{margin:0;text-align:center}
+.wn-btns .btn.main{background:var(--text);color:var(--on);font-weight:600}
 .btn{display:block;width:100%;margin-top:8px;padding:8px 10px;border:0;border-radius:8px;background:rgba(var(--fg),.07);color:var(--text);font:inherit;font-size:12.5px;text-align:left;cursor:pointer}
 .btn:hover{background:rgba(var(--fg),.11)}
 .btn.danger{color:var(--low)}
@@ -162,6 +173,17 @@ body.update .upd{display:grid}
 .upd button{display:block;width:100%;padding:9px;border:0;border-radius:8px;font:600 12.5px Inter,"Segoe UI",sans-serif;cursor:pointer}
 #uGo{background:var(--text);color:var(--on)}#uGo:disabled{opacity:.6;cursor:default}
 #uLater{margin-top:6px;background:none;color:var(--muted)}
+
+/* --- installation au lancement : seule une carte est visible, la fenêtre est centrée --- */
+.ing{display:none;padding:26px 22px 22px;text-align:center}
+body.updating>:not(.ing):not(script){display:none!important}
+body.updating .ing{display:block}
+.ing img{width:56px;height:56px}
+.ing b{display:block;margin-top:12px;font-size:16px;font-weight:600}
+.ing p{margin:4px 0 16px;font-size:12px;color:var(--muted)}
+.ing .track{height:6px;border-radius:3px;background:rgba(var(--fg),.1);overflow:hidden}
+.ing .track i{display:block;height:100%;width:0;border-radius:3px;background:var(--text);transition:width .15s}
+.ing small{display:block;margin-top:10px;font-size:11px;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -207,6 +229,11 @@ body.update .upd{display:grid}
 <div class="upd" id="upd" role="dialog" aria-modal="true" aria-labelledby="uTitle">
   <div class="card"><img src="logo.svg" alt=""><b id="uTitle" data-t="u_title"></b><p id="uBody"></p>
     <button id="uGo" data-t="u_install"></button><button id="uLater" data-t="u_later"></button></div>
+</div>
+
+<div class="ing" role="status" aria-live="polite">
+  <img src="logo.svg" alt=""><b data-t="up_title"></b><p id="ingV"></p>
+  <div class="track"><i id="ingBar"></i></div><small id="ingHint"></small>
 </div>
 
 <script type="importmap">
@@ -438,8 +465,18 @@ function renderPage(){
   const b = $('pbody');
   if (page.startsWith('test:')) return renderTest(page.slice(5));
   if (page === 'news'){
-    $('ptitle').textContent = t('whats_new', {v: S.version});
-    b.innerHTML = `<ul class="news">${(S.news || t('news')).split('\n').map(l => `<li>${esc(l)}</li>`).join('')}</ul>`;
+    // texte de ui/i18n.json : « ## titre » = section, autre ligne = puce, **gras**
+    $('ptitle').textContent = '';
+    const md = l => esc(l).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+    let h = `<div class="wn"><img src="logo.svg" alt=""><div><b>${esc(t('whats_new'))}</b><span>Onyx ${esc(S.version)}</span></div></div>`, open = false;
+    for (const l of (S.news || t('news')).split('\n').map(x => x.trim()).filter(Boolean)){
+      if (l.startsWith('## ')){ h += (open ? '</ul>' : '') + `<h2>${md(l.slice(3))}</h2><ul class="news">`; open = true; }
+      else { if (!open){ h += '<ul class="news">'; open = true; } h += `<li>${md(l.replace(/^- /, ''))}</li>`; }
+    }
+    b.innerHTML = h + (open ? '</ul>' : '') +
+      `<div class="wn-btns"><button class="btn" id="wnMore">${t('whats_new_more')}</button><button class="btn main" id="wnOk">${t('whats_new_ok')}</button></div>`;
+    $('wnMore').addEventListener('click', () => api()?.open_release());
+    $('wnOk').addEventListener('click', closePage);
     return;
   }
   if (page === 'prefs'){
@@ -626,6 +663,18 @@ $('uGo').addEventListener('click', async () => {
   if (!ok){ $('uGo').disabled = false; $('uGo').textContent = t('u_install'); }
 });
 
+const updating = () => document.body.classList.contains('updating');
+// appelé par Python pendant l'installation au lancement : {old, new, p (0-1)} ou null quand c'est fini / raté
+window.setUpdating = o => {
+  document.body.classList.toggle('updating', !!o);
+  if (o){
+    $('ingV').textContent = t('up_versions', {old: o.old, new: o.new});
+    $('ingBar').style.width = Math.round(o.p * 100) + '%';
+    $('ingHint').textContent = t(o.p >= 1 ? 'up_opening' : 'up_hint');
+  }
+  refit();
+};
+
 window.setWelcome = v => { document.body.classList.toggle('welcome', v); showUpdate(); refit(); };
 $('done').addEventListener('click', () => api()?.finish($('auto').checked));
 $('wlang').addEventListener('change', e => api()?.set_lang(e.target.value));
@@ -635,7 +684,7 @@ function resize(){ renderer.setSize(canvas.clientWidth, canvas.clientHeight, fal
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clock = new THREE.Clock();
 const loop = () => {
-  const dt = clock.getDelta(), m = current; if (!visible || !m || welcome()) return;
+  const dt = clock.getDelta(), m = current; if (!visible || !m || welcome() || updating()) return;
   if (canvas.width !== Math.round(canvas.clientWidth*renderer.getPixelRatio())) resize();   // canvas encore à 0 après l'accueil
   const still = reduce || S.prefs.spin === false;
   if (!still) m.pivot.rotation.y += dt*.55;
@@ -645,7 +694,7 @@ const loop = () => {
 };
 // boucle 3D arrêtée quand le panneau est masqué : sinon la vue web se réveille 60 fois par seconde pour rien
 window.setVisible = v => { visible = v; later = false;
-  if (v && S.news && !welcome()){ openPage('news'); api()?.news_seen(); S.news = null; }   // une seule fois après une mise à jour
+  if (v && S.news && !welcome() && !updating()){ openPage('news'); api()?.news_seen(); S.news = null; }   // une seule fois après une mise à jour
   if (v) clock.getDelta(); renderer.setAnimationLoop(v ? loop : null); if (v && !welcome()) resize(); if (!v && page) closePage(); showUpdate(); };
 addEventListener('resize', resize);
 addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (document.body.classList.contains('update')){ later = true; showUpdate(); } else if (page) closePage(); else api()?.close(); });

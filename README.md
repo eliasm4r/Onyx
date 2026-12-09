@@ -78,7 +78,7 @@ Onyx now lives next to the clock. If you do not see it, click the **^** arrow an
 
 <br>
 
-Onyx checks for new versions when it starts and every 6 hours (never during a full-screen game), installs them by itself and restarts. To choose when, turn off
+When a new version is out, Onyx installs it as it starts, before opening (a small window shows the progress), and also checks every 6 hours while it runs (never during a full-screen game). If the new version does not start, the previous one comes back by itself. To choose when, turn off
 **Install updates automatically** in Preferences: the panel then shows **Update available** and **Update now** installs it.
 
 By hand: right-click the Onyx icon, choose **Quit**, replace `Onyx.exe` with the new one and start it again.

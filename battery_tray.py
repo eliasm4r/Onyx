@@ -1,12 +1,12 @@
 """Onyx : batteries des manettes, casques, souris… dans la barre des tâches. Clic sur l'icône = panneau 3D (ui/panel.html).
 Les appareils sont relus toutes les 5 s (2 s panneau ouvert) ; le reste du temps tout dort."""
-import ctypes, faulthandler, hashlib, json, os, platform, shutil, subprocess, sys, tempfile, threading, time, traceback, urllib.request, winreg
+import ctypes, faulthandler, hashlib, json, os, platform, shutil, subprocess, sys, tempfile, threading, time, traceback, urllib.request, uuid, winreg
 from ctypes import wintypes
 import pystray, webview
 import devices as D
 from PIL import Image, ImageDraw, ImageFont
 
-VERSION, REPO = '0.3.0', 'eliasm4r/Onyx'
+VERSION, REPO = '0.3.1', 'eliasm4r/Onyx'
 POLL_S, POLL_OPEN_S = 5, 2                           # relecture : panneau fermé / ouvert (lecture HID ~quelques ms)
 LOW = (255, 77, 125)
 WIDTH = 320                                          # largeur du panneau en px CSS
@@ -317,36 +317,56 @@ def installed():
         return False
 
 
-SHORTCUT_PS = r"""$s = New-Object -ComObject WScript.Shell
-$p = Join-Path $s.SpecialFolders('Desktop') 'Onyx.lnk'
-if ($env:ONYX_LNK -eq 'remove') { Remove-Item -LiteralPath $p -ErrorAction SilentlyContinue; exit }
-if ($env:ONYX_LNK -eq 'refresh' -and -not (Test-Path -LiteralPath $p)) { exit }
-$l = $s.CreateShortcut($p)
-$l.TargetPath = $env:ONYX_EXE; $l.WorkingDirectory = Split-Path $env:ONYX_EXE; $l.IconLocation = "$env:ONYX_EXE,0"
-$l.Description = 'Onyx'
-$l.Save()"""
-
-
-def desktop_shortcut(mode):
-    """Raccourci « Onyx » sur le bureau (bureau OneDrive compris) : create, refresh (s'il existe encore) ou remove."""
-    if not getattr(sys, 'frozen', False):
-        return
-    subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command', SHORTCUT_PS], creationflags=NO_WINDOW,
-                   env=dict(os.environ, ONYX_LNK=mode, ONYX_EXE=sys.executable), capture_output=True, timeout=30)
-
-
-def shortcut_setup():
-    """Créé une seule fois : si l'utilisateur le supprime, il ne revient pas ; sinon il suit l'exe s'il est déplacé."""
+def known_folder(guid):
+    """Dossier Windows (bureau, OneDrive compris) d'après son identifiant ; None s'il n'existe pas."""
+    buf, g = ctypes.c_wchar_p(), (ctypes.c_byte * 16).from_buffer_copy(uuid.UUID(guid).bytes_le)
+    if ctypes.windll.shell32.SHGetKnownFolderPath(ctypes.byref(g), 0, None, ctypes.byref(buf)):
+        return None
     try:
-        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, APP_KEY) as k:
+        return buf.value
+    finally:
+        ctypes.windll.ole32.CoTaskMemFree(buf)
+
+
+def desktop_lnk():
+    desk = known_folder('B4BFCC3A-DB2C-424C-B029-7FE99A87C641')   # FOLDERID_Desktop
+    return os.path.join(desk, 'Onyx.lnk') if desk and os.path.isdir(desk) else None
+
+
+def write_lnk(path, target):
+    """Raccourci par WScript.Shell via .NET (déjà chargé pour le panneau) : pas de PowerShell, que les antivirus bloquent."""
+    import clr  # noqa: F401  (charge .NET)
+    from System import Activator, Type
+    from System.Reflection import BindingFlags
+    t = Type.GetTypeFromProgID('WScript.Shell')
+    lnk = t.InvokeMember('CreateShortcut', BindingFlags.InvokeMethod, None, Activator.CreateInstance(t), [path])
+    lt = lnk.GetType()
+    for name, v in (('TargetPath', target), ('WorkingDirectory', os.path.dirname(target)), ('IconLocation', target + ',0'), ('Description', APP)):
+        lt.InvokeMember(name, BindingFlags.SetProperty, None, lnk, [v])
+    lt.InvokeMember('Save', BindingFlags.InvokeMethod, None, lnk, None)
+
+
+def shortcut_setup(exe=None, lnk=None, key=APP_KEY):
+    """Créé une seule fois sur le bureau : si l'utilisateur le supprime, il ne revient pas ; sinon il suit l'exe s'il est déplacé.
+    Le drapeau n'est posé que si le raccourci existe vraiment (avant : posé même quand il partait dans le mauvais dossier)."""
+    exe, lnk = exe or sys.executable, lnk or desktop_lnk()
+    if not lnk:
+        log('shortcut: no desktop folder')
+        return
+    try:
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key) as k:
             try:
-                winreg.QueryValueEx(k, 'Shortcut')
-                desktop_shortcut('refresh')
+                winreg.QueryValueEx(k, 'DesktopShortcut')   # nouveau nom : ceux que l'ancien code a ratés l'ont une fois
+                if os.path.exists(lnk):
+                    write_lnk(lnk, exe)
             except FileNotFoundError:
-                desktop_shortcut('create')
-                winreg.SetValueEx(k, 'Shortcut', 0, winreg.REG_DWORD, 1)
-    except (OSError, subprocess.SubprocessError):
-        D.LOG.append(f'shortcut: {sys.exc_info()[1]!r}')
+                write_lnk(lnk, exe)
+                if os.path.exists(lnk):
+                    winreg.SetValueEx(k, 'DesktopShortcut', 0, winreg.REG_DWORD, 1)
+                else:
+                    log(f'shortcut: not created at {lnk}')
+    except Exception:
+        log(f'shortcut: {sys.exc_info()[1]!r}')
 
 
 def first_run_setup():
@@ -358,8 +378,9 @@ def first_run_setup():
     if autostart_on():
         set_autostart(True)                          # rafraîchit le chemin si le .exe a été déplacé
     if getattr(sys, 'frozen', False):
-        clear_old(sys.executable)                    # restes de la dernière mise à jour
-    threading.Thread(target=shortcut_setup, daemon=True).start()
+        # restes de la dernière mise à jour, effacés après 30 s : d'ici là l'ancienne version peut encore reprendre sa place
+        threading.Timer(30, clear_old, (sys.executable,)).start()
+        threading.Thread(target=shortcut_setup, daemon=True).start()
 
 
 def promote_icon(only_new=False):
@@ -436,8 +457,8 @@ def uninstall():
     if not IS_DEMO:
         set_autostart(False)
         try:
-            desktop_shortcut('remove')
-        except (OSError, subprocess.SubprocessError):
+            os.remove(desktop_lnk() or '')
+        except OSError:
             pass
         try:
             winreg.DeleteKey(winreg.HKEY_CURRENT_USER, APP_KEY)
@@ -522,31 +543,46 @@ def managed():
     return any(x in exe for x in ('\\scoop\\apps\\', '\\winget\\packages\\', '\\winget\\links\\'))
 
 
-def check_update():
-    if managed():
-        return
+def find_update(timeout=15):
+    """Remplit `update` si GitHub a une version plus récente ; True dans ce cas."""
     try:
         req = urllib.request.Request(f'https://api.github.com/repos/{REPO}/releases?per_page=10', headers={'User-Agent': APP})
-        with urllib.request.urlopen(req, timeout=15) as r:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
             rels = json.load(r)                      # pas /latest : il ignore les pré-versions
     except (OSError, ValueError):
-        return
+        return False
     rel = pick_release(rels, VERSION)
     if not rel:
-        return
+        return False
     v = rel['tag_name'].lstrip('v')
     # Onyx-Windows.exe : nom que les versions <= 0.2.9 (installateur sans retour arrière) ne reconnaissent pas
     assets = {a.get('name', '').lower(): a for a in rel.get('assets', [])}
     asset = assets.get('onyx-windows.exe') or assets.get('onyx.exe') or {}
     url = asset.get('browser_download_url')
     update.update(v=v, url=url, sha=str(asset.get('digest') or '').removeprefix('sha256:').lower() or None, page=rel.get('html_url') or f'https://github.com/{REPO}/releases/latest')
+    return True
+
+
+def can_auto_install():
+    """Installation sans clic possible : exe compilé, hors winget/Scoop, réglage actif, moins de 3 échecs pour cette version."""
+    return (bool(update.get('url')) and getattr(sys, 'frozen', False) and not IS_DEMO and not managed() and prefs()['auto_install']
+            and settings.get('update_fails', {}).get(update['v'], 0) < 3)
+
+
+def install_failed():
+    fails = settings.setdefault('update_fails', {})
+    fails[update['v']] = fails.get(update['v'], 0) + 1
+    save_settings()                                  # 3 échecs : on n'essaie plus seul, le bouton du panneau reste là
+
+
+def check_update():
+    """Toutes les 6 h pendant qu'Onyx tourne (au lancement, c'est startup_update qui s'en charge)."""
+    if managed() or not find_update():
+        return
     icon.update_menu()
     panel.push_state()                           # pas de notification Windows : l'écran du panneau et le menu suffisent
-    fails = settings.setdefault('update_fails', {})
-    if prefs()['auto_install'] and getattr(sys, 'frozen', False) and url and fails.get(v, 0) < 3:   # 3 échecs : bouton du panneau
-        if not install_update(auto=True):
-            fails[v] = fails.get(v, 0) + 1
-            save_settings()                    # sans clic ; en cas d'échec, le bouton du panneau reste là
+    if can_auto_install() and not install_update(auto=True, args=('--startup',)):
+        install_failed()
 
 
 def stale_instances(exe):
@@ -611,7 +647,7 @@ def swap_in(exe, tries=20, wait=.5):
             time.sleep(wait)
 
 
-def install_update(auto=False):
+def install_update(auto=False, progress=None, args=None):
     """Télécharge le nouvel Onyx.exe, prend la place de l'ancien (renommé .old, supprimé au prochain lancement) et redémarre."""
     if not update:
         return False
@@ -620,13 +656,17 @@ def install_update(auto=False):
         return True
     exe = sys.executable
     try:
-        urllib.request.urlretrieve(update['url'], exe + '.new')
+        log(f'update to {update.get("v")}: downloading')
+        urllib.request.urlretrieve(update['url'], exe + '.new',
+                                   (lambda n, bs, total: progress(n * bs, total)) if progress else None)
         with open(exe + '.new', 'rb') as f:
             if f.read(2) != b'MZ' or os.path.getsize(exe + '.new') < 1_000_000:
                 raise OSError('not an exe')
             f.seek(0)
             if update.get('sha') and hashlib.sha256(f.read()).hexdigest() != update['sha']:
                 raise OSError('checksum mismatch')   # téléchargement tronqué ou abîmé : jamais installé
+        with open(exe + '.new', 'rb+') as f:
+            os.fsync(f.fileno())                     # sur le disque avant les renommages : une coupure ne laisse pas un exe vide
         clear_old(exe)
         old = swap_in(exe)
     except Exception:                                # réseau, antivirus, dossier protégé… : téléchargement à la main
@@ -641,23 +681,24 @@ def install_update(auto=False):
         icon.notify(T('n_update_fail'), APP)
         os.startfile(update['page'])
         return False
-    log(f'updated to {update.get("v")}, restarting')
-    if not new_version_started(exe, old):
+    log(f'updated to {update.get("v")}, starting it')
+    if not new_version_started(exe, old, args if args is not None else (('--startup',) if '--startup' in sys.argv else ())):
         return False                                 # l'ancienne version a repris sa place et continue de tourner
     quit_app()
     return True
 
 
-def new_version_started(exe, old, within=8):
+def new_version_started(exe, old, args=(), within=8):
     """Lance la nouvelle version et surveille ses premières secondes. Si elle s'arrête sur une erreur,
     l'ancienne reprend sa place (celle-ci, qui tourne toujours) : il reste toujours un Onyx qui marche."""
     global MUTEX
     try:
-        p = relaunch(exe, '--updated')
+        p = relaunch(exe, '--updated', *args)
         end = time.time() + within
         while p.poll() is None and time.time() < end:
             time.sleep(.2)
         if p.returncode in (None, 0):                # tourne encore, ou a passé la main à un Onyx déjà ouvert
+            log('new version is running')
             return True
         why = f'exit code {p.returncode}'
     except OSError:
@@ -675,7 +716,7 @@ def new_version_started(exe, old, within=8):
 def relaunch(exe, *args):
     ctypes.windll.kernel32.CloseHandle(MUTEX)       # le nouveau ne doit pas se croire déjà lancé
     # nouveau processus indépendant : sinon il réutilise le dossier _MEI de l'ancien, que l'ancien ne peut plus supprimer
-    return subprocess.Popen([exe, '--startup', *args], env=dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT='1'), cwd=os.path.dirname(exe),
+    return subprocess.Popen([exe, *args], env=dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT='1'), cwd=os.path.dirname(exe),
                      close_fds=True, creationflags=0x00000008 | 0x00000200)   # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
 
 
@@ -703,12 +744,18 @@ class Panel:
         self._ready = False
         self._opened_once = False
         self._welcome = WELCOME
+        self._updating = False
+        self.loaded = threading.Event()
         self._mon = None
 
     # --- appelé par le JS
     def ready(self):
         self._ready = True
         self.push_state()
+        if self._updating:
+            window.evaluate_js(f'setUpdating({json.dumps(dict(old=VERSION, new=update["v"], p=0))})')
+            self.loaded.set()
+            return
         if self._devs:
             self.push(self._devs)
         if self._welcome:
@@ -813,6 +860,9 @@ class Panel:
         d = seen.get(k) or {}
         return IS_DEMO or bool(d.get('hc')) and D.hc_set(d['hc'], what, value)
 
+    def open_release(self):
+        os.startfile(f'https://github.com/{REPO}/releases/tag/v{VERSION}')
+
     def news_seen(self):
         settings.pop('news', None)
         save_settings()
@@ -832,11 +882,11 @@ class Panel:
             self._place()
 
     def close(self):
-        if not self._welcome:
+        if not self._welcome and not self._updating:
             self.hide()
 
     def blur(self):
-        if not self._pinned:
+        if not self._pinned or self._updating:
             return
         if time.time() - self._shown_at < .5:
             time.sleep(.15)   # la vue web envoie de fausses pertes de focus à l'ouverture : on vérifie le vrai premier plan
@@ -879,7 +929,7 @@ class Panel:
             dpi.value = u32.GetDpiForWindow(self._hwnd)
         scale = dpi.value / 96
         w, h, m = round(WIDTH * scale), self._height, round(12 * scale)
-        if self._welcome:
+        if self._welcome or self._updating:
             x, y = (wa.left + wa.right - w) // 2, (wa.top + wa.bottom - h) // 2
         else:
             x = wa.left + m if wa.left > ma.left else wa.right - w - m   # barre à gauche : panneau à gauche
@@ -1016,9 +1066,32 @@ def poll_once(flags, first, pending):
     return pending
 
 
-def poll_loop():
+def startup_update():
+    """Comme geng-fi : nouvelle version trouvée au lancement -> petite carte « Mise à jour » au centre, téléchargement,
+    puis la nouvelle version s'ouvre seule (l'ancienne n'apparaît jamais). En cas d'échec, Onyx démarre normalement."""
+    panel.loaded.wait(15)
+    panel.show()
+    def progress(done, total):
+        if total > 0 and time.time() - progress.t > .1:
+            progress.t = time.time()
+            window.evaluate_js(f'setUpdating({json.dumps(dict(old=VERSION, new=update["v"], p=min(done / total, 1)))})')
+    progress.t = 0
+    if install_update(auto=True, progress=progress):
+        return
+    install_failed()
+    panel._updating = False
+    window.evaluate_js('setUpdating(null)')
+    if OPEN_ON_START:                                # lancé à la main : on montre les appareils comme d'habitude
+        panel._pinned = True
+        panel._place()
+    else:
+        panel.hide()
+    poll_loop(checked=True)
+
+
+def poll_loop(checked=False):
     threading.Thread(target=icon.run, daemon=True).start()
-    if prefs()['auto_update'] and not IS_DEMO:
+    if prefs()['auto_update'] and not IS_DEMO and not checked:
         threading.Thread(target=check_update, daemon=True).start()
     flags, first, pending, checked = {}, True, [], time.time()
     while not stopping.is_set():
@@ -1075,13 +1148,21 @@ def main():
     settings['version'] = VERSION
     save_settings()
     if not IS_DEMO:
-        MUTEX = ctypes.windll.kernel32.CreateMutexW(None, False, 'Local\\OnyxBattery')
-        if ctypes.windll.kernel32.GetLastError() == 183:   # ERROR_ALREADY_EXISTS : Onyx tourne déjà
+        for _ in range(50 if '--updated' in sys.argv else 1):   # tout juste installée : l'ancienne version finit de se fermer
+            MUTEX = ctypes.windll.kernel32.CreateMutexW(None, False, 'Local\\OnyxBattery')
+            if ctypes.windll.kernel32.GetLastError() != 183:
+                break
+            ctypes.windll.kernel32.CloseHandle(MUTEX)
+            time.sleep(.2)
+        else:                                        # ERROR_ALREADY_EXISTS : Onyx tourne déjà
             u32.MessageBoxW(None, T('n_running'), APP, 0x40)
             return
     panel = Panel()
     if not ensure_webview2():
         return
+    # mise à jour avant tout (4 s au plus sans réponse) ; pas juste après en avoir installé une
+    panel._updating = ('--updated' not in sys.argv and not WELCOME and prefs()['auto_update'] and getattr(sys, 'frozen', False)
+                       and not IS_DEMO and not managed() and find_update(timeout=4) and can_auto_install())
     if not IS_DEMO:
         first_run_setup()
     icon = TrayIcon('onyx', make_icon([]), 'Onyx', build_menu())
@@ -1095,11 +1176,11 @@ def main():
     if not IS_DEMO:
         start_crash_guard()
     log(f'start {VERSION}')
-    webview.start(poll_loop, http_server=True)
+    webview.start(startup_update if panel._updating else poll_loop, http_server=True)
     if not stopping.is_set():                        # fenêtre détruite sans Quitter (WebView2 tombé…) : Onyx revient
         log('window gone without Quit')
         if getattr(sys, 'frozen', False) and time.time() - STARTED > 60:   # pas de boucle si ça casse dès le lancement
-            relaunch(sys.executable)
+            relaunch(sys.executable, '--startup')
     os._exit(0)                                      # on ne laisse aucun fil traîner
 
 
@@ -1177,6 +1258,22 @@ def self_test():
     settings['prefs']['light_battery'] = False
     settings['lights']['p'] = {'color': '#123456'}
     assert light_of(dict(type='ps4', k='p', pct=80)) == '#123456'
+    # raccourci : créé une fois, drapeau seulement s'il existe, pas recréé s'il a été supprimé, suit l'exe
+    d, key = tempfile.mkdtemp(), r'Software\OnyxTest'
+    lnk = os.path.join(d, 'Onyx.lnk')
+    try:
+        shortcut_setup(r'C:\A\Onyx.exe', lnk, key)
+        assert os.path.exists(lnk)
+        shortcut_setup(r'C:\B\Onyx.exe', lnk, key)
+        data = open(lnk, 'rb').read()                                     # suit l'exe déplacé
+        assert any(r'C:\B'.encode(c) in data for c in ('ascii', 'utf-16-le')) and r'C:\A'.encode('ascii') not in data
+        os.remove(lnk)
+        shortcut_setup(r'C:\A\Onyx.exe', lnk, key)
+        assert not os.path.exists(lnk)
+    finally:
+        winreg.DeleteKey(winreg.HKEY_CURRENT_USER, key)
+        shutil.rmtree(d, ignore_errors=True)
+    assert desktop_lnk() and desktop_lnk().endswith('Onyx.lnk')
     # pourcentage dans la barre des tâches
     pad1 = dict(k='p', on=True, pct=42, chg=False)
     p1 = dict(prefs(), tray_mode='one', tray_dev='p')
