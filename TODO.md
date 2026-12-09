@@ -84,3 +84,9 @@
 ## 7. Récupérer les logs à distance
 - [ ] Au lancement après une fermeture inattendue : notification « Onyx s'est fermé tout seul » avec un bouton qui copie le rapport (version, onyx.log, crash.log)
 - [ ] « Envoyer le rapport » (clic droit + Préférences) : ouvre une issue GitHub pré-remplie avec le rapport (rien n'est envoyé sans que la personne clique sur Créer)
+
+## 8. Cousin : clavier Corsair K65 PLUS Wireless + souris Compx (rapport 0.3.1 du 2026-12-09)
+- [ ] **Clavier en double** : le récepteur (`1b1c:2b07`) et le clavier branché en câble (`1b1c:2b11`) donnent deux lignes (« K65 PLUS Wireless » et « CORSAIR K65 PLUS WIRELESS Keyboard »). Fusionner par nom (sans Corsair / Keyboard / Receiver) : garder celle qui a la batterie, sinon celle en câble ; liaison « USB » en câble, pas « Sans fil »
+- [ ] **Aucune batterie, « Déconnecté »** : Onyx parle Bragi comme aux casques (`02 cible 02 0f`, rapport n°2, réponse attendue `01 …`). Le K65 PLUS n'a pas de numéro de rapport : d'après OpenLinkHub (`k65plusWdongle.go`, `k65plusWU.go`) il faut écrire `00 09 02 0f` au récepteur (clavier = point 0x09) ou `00 08 02 0f` au clavier en câble, et la batterie est en dixièmes de % aux octets 3-4 de la réponse ; charge : `02 10`. Ses réponses dans le rapport (`00 02 03 …`) collent avec ce format. Ajouter cette variante sans casser les casques
+- [ ] Un appareil qui répond mais sans batterie lisible ne doit pas s'afficher « Déconnecté »
+- [ ] **Souris pas détectée** : récepteur `373b:1040` « Compx MAD 8K DONGLE » (sans doute une VXE MAD R / MAD R Major), absent de vendors.py. Pages FF02 à FF06, comme les ATK/VXE NearLink (`373b:1216`, page FF05). Ajouter une famille « Compx inconnu » qui essaie Kysona puis NearLink, et ne s'affiche que si l'un répond — **à confirmer chez le cousin** (pas de doc pour ce PID)
