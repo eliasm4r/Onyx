@@ -89,7 +89,7 @@
 - [x] **Clavier en double** : récepteur `2b07` et câble `2b11` fusionnés par nom (sans Corsair / Keyboard / Receiver), la ligne avec batterie gagne
 - [x] **K65 PLUS sans batterie** : Bragi sans numéro de rapport (`00 09 02 0f`, 65 octets) ajouté ; claviers et souris l'essaient d'abord, l'autre forme seulement si l'appareil a répondu. Testé sur ses réponses d'erreur `00 02 03` — **à confirmer chez le cousin** (et `open failed` sur `2b11` en câble reste inexpliqué)
 - [x] Un appareil qui répond mais sans batterie lisible ne doit pas s'afficher « Déconnecté » (en pratique : fusion, la ligne lisible gagne)
-- [x] **Souris VXE MAD R+** (`373b:1040`, 8K) : protocole de madr (dkbednarczyk/madr) = la trame Kysona 17 octets déjà gérée (`08 04`, % octet 6, charge octet 7). Ajoutés : MAD R 8K `1040`, 1K `104D`, câble `103F`, R1 SE `10C9` ; sans la commande 03, endormie = tension nulle ; nom « VXE MAD R ». Testé sur une réponse réelle — **à confirmer chez le cousin**
+- [x] **Souris VXE MAD R+** (`373b:1040`, 8K) : protocole = la trame Kysona 17 octets déjà gérée (`08 04`, % octet 6, charge octet 7). Ajoutés : MAD R 8K `1040`, 1K `104D`, câble `103F`, R1 SE `10C9` ; sans la commande 03, endormie = tension nulle ; nom « VXE MAD R ». Testé sur une réponse réelle — **à confirmer chez le cousin**
 - [ ] **Cousin : tester la 0.3.2** et renvoyer « Copier le rapport » (souris VXE MAD R+ et clavier K65 PLUS, en câble et sans fil)
 
 ## 9. Plus d'appareils de niche (2026-12-09)
