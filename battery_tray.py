@@ -251,10 +251,8 @@ def first_run_setup():
             pass
     if autostart_on():
         set_autostart(True)                          # rafraîchit le chemin si le .exe a été déplacé
-    try:
-        os.remove(sys.executable + '.old')           # reste de la dernière mise à jour
-    except OSError:
-        pass
+    if getattr(sys, 'frozen', False):
+        clear_old(sys.executable)                    # restes de la dernière mise à jour
     threading.Thread(target=shortcut_setup, daemon=True).start()
 
 
@@ -406,6 +404,51 @@ def check_update():
     panel.push_state()                           # pas de notification Windows : l'écran du panneau et le menu suffisent
 
 
+def stale_instances(exe):
+    """PID des anciens Onyx encore en mémoire, lancés depuis une version remplacée (Onyx.exe.old…)."""
+    k32, out = ctypes.windll.kernel32, []
+    pids, need = (wintypes.DWORD * 4096)(), wintypes.DWORD()
+    if not ctypes.windll.psapi.EnumProcesses(pids, ctypes.sizeof(pids), ctypes.byref(need)):
+        return out
+    prefix = os.path.normcase(exe + '.old')
+    for pid in pids[:need.value // 4]:
+        h = k32.OpenProcess(0x1000, False, pid)              # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            continue
+        buf, n = ctypes.create_unicode_buffer(1024), wintypes.DWORD(1024)
+        if k32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(n)) and os.path.normcase(buf.value).startswith(prefix):
+            out.append(pid)
+        k32.CloseHandle(h)
+    return out
+
+
+def clear_old(exe):
+    """Ferme les anciennes versions restées bloquées en mémoire puis efface leurs fichiers (Onyx.exe.old, .old2…).
+    Sans ça, une ancienne version figée garde Onyx.exe.old verrouillé et la mise à jour suivante échoue."""
+    k32 = ctypes.windll.kernel32
+    for pid in stale_instances(exe):
+        h = k32.OpenProcess(0x0001 | 0x00100000, False, pid)   # PROCESS_TERMINATE | SYNCHRONIZE
+        if h:
+            k32.TerminateProcess(h, 0)
+            k32.WaitForSingleObject(h, 3000)
+            k32.CloseHandle(h)
+    folder, name = os.path.split(exe)
+    for f in os.listdir(folder or '.'):
+        if f.lower().startswith(name.lower() + '.old'):
+            try:
+                os.remove(os.path.join(folder, f))
+            except OSError:
+                pass
+
+
+def old_name(exe):
+    """Nom libre pour mettre l'exe en cours de côté (Onyx.exe.old, sinon .old2, .old3… si l'ancien est encore verrouillé)."""
+    n = 1
+    while os.path.exists(exe + ('.old' if n == 1 else f'.old{n}')):
+        n += 1
+    return exe + ('.old' if n == 1 else f'.old{n}')
+
+
 def install_update():
     """Télécharge le nouvel Onyx.exe, prend la place de l'ancien (renommé .old, supprimé au prochain lancement) et redémarre."""
     if not update:
@@ -419,9 +462,8 @@ def install_update():
         with open(exe + '.new', 'rb') as f:
             if f.read(2) != b'MZ' or os.path.getsize(exe + '.new') < 1_000_000:
                 raise OSError('not an exe')
-        if os.path.exists(exe + '.old'):
-            os.remove(exe + '.old')
-        os.replace(exe, exe + '.old')                # Windows laisse renommer un .exe en cours d'exécution
+        clear_old(exe)
+        os.replace(exe, old_name(exe))               # Windows laisse renommer un .exe en cours d'exécution
         os.replace(exe + '.new', exe)
     except Exception:                                # réseau, antivirus, dossier protégé… : téléchargement à la main
         D.LOG.append(f'update failed: {sys.exc_info()[1]!r}')
@@ -851,6 +893,20 @@ def self_test():
     assert alerts(pad(5), dict(fl), dict(p, notify_critical=False), now=t + 205) == []   # notification désactivée
     assert alerts([dict(k='h', name='Casque', on=True, pct=None, chg=False)], fl, p, now=t) == ['Connecté : Casque']
     assert 'Onyx' in report([dict(k='a', type='ps5', orig='Pad', link='USB', pct=5, chg=False, on=True)])
+    # mise à jour : un Onyx.exe.old verrouillé (ancienne version figée) ne bloque plus le remplacement
+    d = tempfile.mkdtemp()
+    exe = os.path.join(d, 'Onyx.exe')
+    for f in ('Onyx.exe', 'Onyx.exe.old', 'Onyx.exe.old2'):
+        open(os.path.join(d, f), 'w').close()
+    assert old_name(exe) == exe + '.old3'
+    shutil.copy(os.path.join(os.environ['SystemRoot'], 'System32', 'PING.EXE'), exe + '.old')
+    stale = subprocess.Popen([exe + '.old', '-n', '30', '127.0.0.1'], stdout=subprocess.DEVNULL, creationflags=NO_WINDOW)
+    time.sleep(.5)
+    assert stale.pid in stale_instances(exe)
+    clear_old(exe)
+    assert stale.wait(5) is not None and sorted(os.listdir(d)) == ['Onyx.exe']
+    os.remove(exe)
+    os.rmdir(d)
     print('ok')
 
 
