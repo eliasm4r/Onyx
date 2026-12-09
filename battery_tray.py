@@ -172,6 +172,26 @@ def apply_lights(devs):
 RUN_KEY, APP_KEY, APP = r'Software\Microsoft\Windows\CurrentVersion\Run', r'Software\Onyx', 'Onyx'
 SETTINGS = os.path.join(os.environ.get('APPDATA', HERE), 'Onyx', 'settings.json')
 WEBVIEW2 = '{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+LOGFILE = os.path.join(os.path.dirname(SETTINGS), 'onyx.log')
+STARTED = time.time()
+
+
+def log(msg):
+    """Une ligne horodatée dans onyx.log (gardé court) : survit à la fermeture, pour savoir pourquoi Onyx s'est arrêté."""
+    try:
+        os.makedirs(os.path.dirname(LOGFILE), exist_ok=True)
+        old = open(LOGFILE, encoding='utf-8', errors='replace').read().splitlines()[-199:] if os.path.exists(LOGFILE) else []
+        with open(LOGFILE, 'w', encoding='utf-8') as f:
+            f.write('\n'.join(old + [time.strftime('%Y-%m-%d %H:%M:%S ') + msg]) + '\n')
+    except OSError:
+        pass
+
+
+def log_tail(n=15):
+    try:
+        return open(LOGFILE, encoding='utf-8', errors='replace').read().splitlines()[-n:]
+    except OSError:
+        return []
 DEFAULTS = lambda: dict(colors={}, names={}, hidden={}, lights={}, rates={}, prefs={}, lang=None)
 
 
@@ -347,6 +367,7 @@ def report(devs):
     except Exception as e:
         lines += ['', f'[sources] {e!r}']
     lines += ['', '[errors]'] + (D.LOG[-10:] or ['-'])
+    lines += ['', '[log]'] + (log_tail() or ['-'])
     return '\n'.join(lines)
 
 
@@ -478,12 +499,17 @@ def install_update():
         icon.notify(T('n_update_fail'), APP)
         os.startfile(update['page'])
         return False
+    log(f'updated to {update.get("v")}, restarting')
+    relaunch(exe)
+    quit_app()
+    return True
+
+
+def relaunch(exe):
     ctypes.windll.kernel32.CloseHandle(MUTEX)       # le nouveau ne doit pas se croire déjà lancé
     # nouveau processus indépendant : sinon il réutilise le dossier _MEI de l'ancien, que l'ancien ne peut plus supprimer
     subprocess.Popen([exe, '--startup'], env=dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT='1'), cwd=os.path.dirname(exe),
                      close_fds=True, creationflags=0x00000008 | 0x00000200)   # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
-    quit_app()
-    return True
 
 
 # ---------------------------------------------------------------- panneau
@@ -791,6 +817,7 @@ def poll_loop():
 
 
 def quit_app():
+    log('quit')
     stopping.set()
     refresh.set()                                    # réveille la boucle tout de suite
     # filet : une lecture d'appareil bloquée ou WebView2 lent ne doit jamais garder Onyx (et son verrou) en vie
@@ -820,6 +847,7 @@ def build_menu():
 
 def main():
     global panel, icon, window, settings, MUTEX
+    threading.excepthook = lambda a: log('thread error: ' + ''.join(traceback.format_exception(a.exc_type, a.exc_value, a.exc_traceback))[-600:])
     settings = load_settings()
     if not IS_DEMO:
         MUTEX = ctypes.windll.kernel32.CreateMutexW(None, False, 'Local\\OnyxBattery')
@@ -836,8 +864,22 @@ def main():
                                    frameless=True, hidden=True, on_top=True, resizable=False,
                                    background_color='#F4F4F7' if light_theme() else '#1F1F22')   # pas d'éclair sombre en thème clair
     window.events.loaded += panel.on_loaded
+    window.events.closing += on_closing
+    log(f'start {VERSION}')
     webview.start(poll_loop, http_server=True)
-    os._exit(0)                                      # fenêtre fermée : on ne laisse aucun fil traîner
+    if not stopping.is_set():                        # fenêtre détruite sans Quitter (WebView2 tombé…) : Onyx revient
+        log('window gone without Quit')
+        if getattr(sys, 'frozen', False) and time.time() - STARTED > 60:   # pas de boucle si ça casse dès le lancement
+            relaunch(sys.executable)
+    os._exit(0)                                      # on ne laisse aucun fil traîner
+
+
+def on_closing():
+    if stopping.is_set():
+        return True
+    log('close blocked')
+    threading.Thread(target=panel.hide, daemon=True).start()   # pas sur le fil de l'interface : evaluate_js y attendrait
+    return False                                     # False annule la fermeture
 
 
 def self_test():
