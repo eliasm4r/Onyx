@@ -5,6 +5,16 @@
   const $ = id => document.getElementById(id);
   const desk = $('desk'), fly = $('fly'), frame = $('app'), tray = $('tray'), menu = $('menu'), sub = $('sub');
   const LANGS = ['en', 'fr', 'es', 'de', 'it', 'pt'];
+  const PAGE = document.documentElement.lang.slice(0, 2), BASE = PAGE === 'en' ? '' : '../', STAGE = desk.hasAttribute('data-stage');
+  // libellés des boutons sous le panneau, dans la langue de la page
+  const L = {
+    en: {plug: 'Plug in the DualSense', unplug: 'Unplug the DualSense', xon: 'Turn on the Xbox controller', xoff: 'Turn off the Xbox controller',
+         bon: 'Take the AirPods out', boff: 'Put the AirPods back', mon: 'Use the mouse for hours', moff: 'Stop using the mouse',
+         nodemo: 'Not in the demo: the real one asks first, then removes its settings and shortcut.'},
+    fr: {plug: 'Brancher la DualSense', unplug: 'Débrancher la DualSense', xon: 'Allumer la manette Xbox', xoff: 'Éteindre la manette Xbox',
+         bon: 'Sortir les AirPods', boff: 'Ranger les AirPods', mon: 'Utiliser la souris des heures', moff: 'Lâcher la souris',
+         nodemo: 'Pas dans la démo : le vrai demande d\'abord, puis retire ses réglages et son raccourci.'},
+  }[PAGE] || {};
   const PREFS = {notify_low: true, notify_critical: true, notify_full: true, notify_connect: true, low: 20, critical: 10,
                  game_mode: true, red_dot: true, spin: true, theme: 'dark', light_battery: false, auto_update: true, show_off: true};
   // appareils inventés ; hours = autonomie annoncée, sert à « x h restantes »
@@ -16,8 +26,8 @@
     {k: 'logi:mx', type: 'mouse', name: 'MX Master 3S', link: '@wireless', pct: 34, chg: false, on: true, hours: 70},
     {k: 'bt:buds', type: 'earbuds', name: 'AirPods Pro', link: 'Bluetooth', pct: 80, chg: false, on: false, hours: 6},
   ];
-  const st = {lang: LANGS.includes((navigator.language || 'en').slice(0, 2)) ? navigator.language.slice(0, 2) : 'en',
-              prefs: {...PREFS}, colors: {}, names: {}, lights: {}, hidden: {}, autostart: true, welcome: true};
+  const st = {lang: LANGS.includes(PAGE) ? PAGE : 'en',
+              prefs: {...PREFS}, colors: {}, names: {}, lights: {}, hidden: {}, autostart: true, welcome: !STAGE};
   let I18N = null, win = null, ready = false, visible = false, pinned = false, quit = false, notified = {};
 
   const T = (k, v = {}) => (!I18N ? k : (I18N[st.lang] || {})[k] ?? I18N.en[k] ?? k).replace(/\{(\w+)\}/g, (_, x) => v[x]);
@@ -58,7 +68,7 @@
     power_off(k) { const d = devs.find(x => x.k === k); if (d) { d.on = false; push(); } return true; },
     headset() { return true; },
     report() { toast(T('n_report')); },
-    uninstall() { toast('Not in the demo: the real one asks first, then removes its settings and shortcut.'); },
+    uninstall() { toast(L.nodemo); },
     install_update() { return false; },
     fit(_w, h) { frame.style.height = Math.round(h / devicePixelRatio) + 'px'; },
     close() { if (!st.welcome) hide(); },
@@ -73,7 +83,7 @@
       win.pywebview = {api: wrap};
       win.dispatchEvent(new Event('pywebviewready'));
     });
-    frame.src = frame.dataset.src;
+    frame.src = BASE + frame.dataset.src;
   }
 
   // --- panneau : ouvert au clic sur l'icône, fermé par un clic ailleurs
@@ -84,8 +94,8 @@
     go();
   }
   function hide() { visible = false; desk.classList.remove('open'); fly.classList.remove('show'); tray.classList.remove('open'); js('setVisible', false); }
-  tray.addEventListener('click', e => { e.stopPropagation(); closeMenus(); visible ? (st.welcome || hide()) : show(); });
-  desk.addEventListener('click', e => { closeMenus(); if (visible && !st.welcome && !fly.contains(e.target)) hide(); });
+  tray.addEventListener('click', e => { e.stopPropagation(); closeMenus(); visible ? (st.welcome || STAGE || hide()) : show(); });
+  desk.addEventListener('click', e => { closeMenus(); if (!STAGE && visible && !st.welcome && !fly.contains(e.target)) hide(); });
 
   // --- menu du clic droit, comme pystray
   function closeMenus() { menu.classList.remove('show'); sub.classList.remove('show'); }
@@ -107,7 +117,7 @@
   };
   tray.addEventListener('contextmenu', e => {
     e.preventDefault(); e.stopPropagation();
-    if (visible && !st.welcome) hide();
+    if (visible && !st.welcome && !STAGE) hide();
     desk.classList.add('used');
     menu.replaceChildren(
       item(T('m_prefs'), () => show('prefs')),
@@ -132,7 +142,7 @@
   function toast(text) {
     const el = document.createElement('div');
     el.className = 'toast';
-    el.innerHTML = '<img src="img/logo.png" alt=""><b>Onyx</b><p></p>';
+    el.innerHTML = `<img src="${BASE}img/logo.png" alt=""><b>Onyx</b><p></p>`;
     el.querySelector('p').textContent = text;
     $('toasts').append(el);
     setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 300); }, 5200);
@@ -151,15 +161,15 @@
   function change(k, fn) { const d = dev(k), before = {...d}; fn(d); alerts(d, before); push(); }
   function toggle(btn, on) { btn.setAttribute('aria-pressed', on); }
   $('tPlug').addEventListener('click', () => { const d = dev('ps5:demo'); change('ps5:demo', x => { x.chg = !x.chg; x.link = x.chg ? 'USB' : 'Bluetooth'; }); toggle($('tPlug'), d.chg);
-    $('tPlug').textContent = d.chg ? 'Unplug the DualSense' : 'Plug in the DualSense'; });
+    $('tPlug').textContent = d.chg ? L.unplug : L.plug; });
   $('tXbox').addEventListener('click', () => { const d = dev('xbox:0'); change('xbox:0', x => x.on = !x.on); toggle($('tXbox'), d.on);
-    $('tXbox').textContent = d.on ? 'Turn off the Xbox controller' : 'Turn on the Xbox controller'; });
+    $('tXbox').textContent = d.on ? L.xoff : L.xon; });
   $('tBuds').addEventListener('click', () => { const d = dev('bt:buds'); change('bt:buds', x => x.on = !x.on); toggle($('tBuds'), d.on);
-    $('tBuds').textContent = d.on ? 'Put the AirPods back in the case' : 'Take the AirPods out'; });
+    $('tBuds').textContent = d.on ? L.boff : L.bon; });
   let drain = false;
   $('tDrain').addEventListener('click', () => { drain = !drain; toggle($('tDrain'), drain);
     if (drain && dev('logi:mx').pct <= 3) change('logi:mx', x => { x.pct = 34; });
-    $('tDrain').textContent = drain ? 'Stop using the mouse' : 'Use the mouse for hours'; });
+    $('tDrain').textContent = drain ? L.moff : L.mon; });
   setInterval(() => {
     const ps = dev('ps5:demo'), mx = dev('logi:mx');
     if (ps.chg && ps.pct < 100) change('ps5:demo', x => x.pct = Math.min(100, x.pct + 2));
@@ -167,7 +177,7 @@
   }, 450);
 
   // --- icône de la barre des tâches : logo, point rouge si une batterie est faible (comme make_icon)
-  const logo = new Image(); logo.src = 'img/logo.png'; logo.onload = () => drawIcon();
+  const logo = new Image(); logo.src = BASE + 'img/logo.png'; logo.onload = () => drawIcon();
   function drawIcon() {
     const c = $('ico').getContext('2d');
     c.clearRect(0, 0, 36, 36);
@@ -179,7 +189,7 @@
   const clock = () => { const d = new Date(); $('clock').innerHTML = d.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}) + '<br>' + d.toLocaleDateString(); };
   clock(); setInterval(clock, 10000);
 
-  fetch('app/i18n.json').then(r => r.json()).then(j => {
+  fetch(BASE + 'app/i18n.json').then(r => r.json()).then(j => {
     I18N = j;
     const sel = $('tLang');
     sel.innerHTML = LANGS.map(c => `<option value="${c}">${I18N[c]._name}</option>`).join('');
@@ -187,6 +197,6 @@
     sel.addEventListener('change', () => api.set_lang(sel.value));
     drawIcon();
     // le panneau (three.js + modèles 3D) ne se charge qu'à l'approche de la démo
-    new IntersectionObserver((es, o) => { if (es.some(e => e.isIntersecting)) { boot(); o.disconnect(); } }, {rootMargin: '300px'}).observe(desk);
+    new IntersectionObserver((es, o) => { if (es.some(e => e.isIntersecting)) { STAGE ? show() : boot(); o.disconnect(); } }, {rootMargin: '300px'}).observe(desk);
   });
 })();

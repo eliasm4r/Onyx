@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Onyx · toutes tes batteries dans la barre des tâches</title>
+<meta name="description" content="Onyx affiche la batterie de tes manettes, casques, souris, claviers et écouteurs à côté de l'horloge de Windows, avec un modèle 3D de chaque appareil. Gratuit et open source.">
+<link rel="icon" href="../img/logo.png">
+<meta property="og:title" content="Onyx">
+<meta property="og:description" content="Toutes tes batteries, à un clic dans la barre des tâches.">
+<meta property="og:image" content="https://eliasm4r.github.io/Onyx/img/panel.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* Onyx : noir onyx poli, texte argent, une seule couleur vive, le vert d'une batterie pleine. */
+:root{
+  color-scheme:dark;
+  --black:#050506; --stone:#0d0d10; --slate:#17171c; --edge:#26262d;
+  --text:#f1f1f4; --dim:#9d9daa; --faint:#6b6b78;
+  --charge:#3ee08f; --charge-soft:#a6f3cb; --low:#ff5d5d; --mid:#ffc246;
+  --hair:rgb(255 255 255 / .09); --hair2:rgb(255 255 255 / .18);
+  --display:"Sora","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
+  --body:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  --mono:"Cascadia Mono",Consolas,ui-monospace,Menlo,monospace;
+  --page:1120px; --gutter:clamp(16px,5vw,40px);
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:80px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--black);color:var(--text);font:400 1.0625rem/1.6 var(--body);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+img{display:block;max-width:100%;height:auto}
+a{color:var(--charge-soft);text-underline-offset:.18em;text-decoration-thickness:1px}
+a:hover{color:var(--text)}
+:focus-visible{outline:2px solid var(--charge);outline-offset:3px;border-radius:4px}
+h1,h2,h3{font-family:var(--display);margin:0;line-height:1.1;text-wrap:balance}
+h2{font-size:clamp(1.75rem,1.2rem + 2.2vw,2.6rem);font-weight:700;letter-spacing:-.025em}
+h3{font-size:1.15rem;font-weight:600;letter-spacing:-.01em}
+p{margin:0}
+.wrap{max-width:calc(var(--page) + 2*var(--gutter));margin-inline:auto;padding-inline:var(--gutter)}
+.skip{position:absolute;left:12px;top:-100px;z-index:20;padding:10px 16px;background:var(--text);color:var(--black);font-weight:600}
+.skip:focus{top:12px}
+
+/* barre du haut */
+.top{position:sticky;top:0;z-index:10;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);background:rgb(5 5 6 / .72);border-bottom:1px solid var(--hair)}
+.top .wrap{display:flex;align-items:center;gap:24px;height:64px}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto;color:var(--text);font:700 1.2rem/1 var(--display);text-decoration:none}
+.brand img{width:30px;height:30px}
+.top ul{display:flex;gap:22px;margin:0;padding:0;list-style:none}
+.top ul a{color:var(--dim);font-size:.9375rem;text-decoration:none}
+.top ul a:hover{color:var(--text)}
+.gh{padding:6px 12px;border:1px solid var(--hair2);border-radius:8px;color:var(--text)!important}
+@media (max-width:719px){.top .sections{display:none}}
+
+/* héros */
+.hero{position:relative;overflow:hidden;padding-bottom:clamp(56px,8vw,104px);border-bottom:1px solid var(--hair);
+  background:radial-gradient(60% 55% at 50% 0%,#1b1b22 0%,transparent 70%),radial-gradient(45% 40% at 80% 95%,rgb(62 224 143 / .10) 0%,transparent 70%),linear-gradient(180deg,var(--black) 0%,var(--stone) 100%)}
+.hero-grid{display:grid;gap:clamp(32px,5vw,64px);align-items:center;padding-top:clamp(40px,7vw,88px)}
+@media (min-width:980px){.hero-grid{grid-template-columns:1fr 1fr}}
+.hero-logo{width:clamp(72px,10vw,96px);filter:drop-shadow(0 0 30px rgb(255 255 255 / .18))}
+.hero h1{margin-top:0;font-size:clamp(3.2rem,2rem + 6vw,5.6rem);font-weight:800;letter-spacing:-.045em;line-height:.95;
+  background:linear-gradient(180deg,#fff 30%,#a9a9b6 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{margin-top:18px;font:600 clamp(1.3rem,1rem + 1.3vw,1.75rem)/1.25 var(--display);letter-spacing:-.015em}
+.pitch{max-width:32em;margin-top:14px;color:var(--dim);font-size:1.125rem}
+.get{display:flex;flex-wrap:wrap;align-items:center;gap:14px 20px;margin-top:32px}
+.download{display:inline-flex;align-items:center;gap:12px;padding:17px 28px;border-radius:14px;background:var(--charge);color:#04140b;
+  font:700 1.15rem/1 var(--display);text-decoration:none;box-shadow:0 10px 40px -10px rgb(62 224 143 / .55),inset 0 1px 0 rgb(255 255 255 / .35);transition:transform .15s,box-shadow .15s,background .15s}
+.download:hover{color:#04140b;background:#5ff0a6;transform:translateY(-1px);box-shadow:0 16px 50px -12px rgb(62 224 143 / .7),inset 0 1px 0 rgb(255 255 255 / .35)}
+.download:active{transform:translateY(1px)}
+.download svg{width:22px;height:22px;flex:none}
+.release{color:var(--dim);font-size:.9375rem}
+.release a{color:var(--text)}
+.stats{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border:1px solid var(--hair);border-radius:999px;background:rgb(255 255 255 / .03);color:var(--dim);font-size:.875rem}
+.chip b{color:var(--text);font-weight:600}
+
+/* le panneau, posé sur une barre des tâches */
+.stage{position:relative;justify-self:center;width:min(100%,360px);padding-bottom:58px}
+.stage::before{content:"";position:absolute;inset:8% -30% 20%;background:radial-gradient(closest-side,rgb(62 224 143 / .16),transparent);filter:blur(10px);z-index:-1}
+.panel-shot{border-radius:16px;border:1px solid var(--hair2);box-shadow:0 50px 100px -30px #000,0 0 0 1px #000;animation:rise 1s cubic-bezier(.2,.8,.2,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(24px) scale(.98)}to{opacity:1;transform:none}}
+.taskbar{position:absolute;left:-14%;right:-14%;bottom:0;height:44px;display:flex;align-items:center;justify-content:flex-end;gap:14px;padding:0 16px;
+  border-radius:12px;background:rgb(32 32 38 / .85);border:1px solid var(--hair);backdrop-filter:blur(10px);color:var(--dim);font-size:.8rem}
+.taskbar .tray{display:grid;place-items:center;width:30px;height:30px;border-radius:7px;background:rgb(255 255 255 / .08);position:relative}
+.taskbar .tray img{width:18px;height:18px}
+.taskbar .tray::after{content:"";position:absolute;right:4px;top:4px;width:7px;height:7px;border-radius:50%;background:var(--low);box-shadow:0 0 0 2px #202026}
+.clock{line-height:1.15;text-align:right}
+@media (max-width:480px){.taskbar{left:-4%;right:-4%}}
+
+/* sections */
+section{padding-block:clamp(64px,9vw,112px)}
+section + section{border-top:1px solid var(--hair)}
+.intro{max-width:42em}
+.intro p{margin-top:16px;color:var(--dim);font-size:1.125rem}
+.eyebrow{display:block;margin-bottom:12px;color:var(--charge);font:600 .8rem/1 var(--display);letter-spacing:.14em;text-transform:uppercase}
+
+/* jauges animées */
+.gauges{display:grid;gap:12px;margin-top:40px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.gauge{padding:18px 20px;border:1px solid var(--hair);border-radius:16px;background:linear-gradient(180deg,var(--slate),var(--stone))}
+.gauge header{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.gauge strong{font-weight:600}
+.gauge .pct{font:700 1.4rem/1 var(--display);letter-spacing:-.02em}
+.gauge small{display:block;margin-top:4px;color:var(--dim);font-size:.85rem}
+.bar{height:8px;margin-top:14px;border-radius:99px;background:rgb(255 255 255 / .07);overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:inherit;background:var(--c,var(--charge));transition:width 1.4s cubic-bezier(.2,.8,.2,1)}
+.gauge.chg .bar i{background-image:linear-gradient(90deg,transparent 0 40%,rgb(255 255 255 / .45) 50%,transparent 60% 100%);background-size:200% 100%;animation:flow 2.2s linear infinite}
+@keyframes flow{from{background-position:100% 0}to{background-position:-100% 0}}
+
+/* cartes */
+.cards{display:grid;gap:14px;margin-top:44px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+@media (min-width:900px){.cards{grid-template-columns:repeat(3,1fr)}}
+.card{padding:22px;border:1px solid var(--hair);border-radius:16px;background:rgb(255 255 255 / .02);transition:border-color .2s,background .2s}
+.card:hover{border-color:var(--hair2);background:rgb(255 255 255 / .035)}
+.card svg{width:26px;height:26px;color:var(--charge);margin-bottom:14px}
+.card p{margin-top:8px;color:var(--dim);font-size:.975rem}
+
+/* deux colonnes avec image */
+.split{display:grid;gap:clamp(32px,5vw,64px);align-items:center}
+@media (min-width:900px){.split{grid-template-columns:6fr 5fr}.split.flip>:first-child{order:2}}
+.shots{display:flex;gap:16px;justify-content:center;align-items:flex-start}
+.shots img{width:min(48%,260px);height:auto;border-radius:14px;border:1px solid var(--hair2);box-shadow:0 40px 80px -30px #000}
+.shots img:nth-child(2){margin-top:40px}
+.ticks{margin:22px 0 0;padding:0;list-style:none;display:grid;gap:10px}
+.ticks li{display:flex;gap:10px;color:var(--dim)}
+.ticks li::before{content:"";flex:none;width:18px;height:18px;margin-top:4px;border-radius:50%;
+  background:var(--charge) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' fill='none' stroke='%2304140b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/14px no-repeat}
+.ticks b{color:var(--text);font-weight:600}
+
+/* appareils */
+.families{display:grid;gap:14px;margin-top:44px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
+.family{padding:20px 22px;border:1px solid var(--hair);border-radius:16px;background:linear-gradient(180deg,var(--slate),var(--stone))}
+.family h3{display:flex;align-items:center;gap:10px}
+.family h3 span{font-size:1.25rem}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.tags span{padding:4px 10px;border-radius:8px;background:rgb(255 255 255 / .05);color:#cfcfd8;font-size:.85rem}
+.note{margin-top:22px;color:var(--faint);font-size:.9rem}
+
+/* installation */
+.steps{display:grid;gap:14px;margin:44px 0 0;padding:0;list-style:none;counter-reset:s;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.steps li{position:relative;padding:24px 22px 22px;border:1px solid var(--hair);border-radius:16px;counter-increment:s}
+.steps li::before{content:counter(s);display:grid;place-items:center;width:34px;height:34px;margin-bottom:14px;border-radius:10px;background:rgb(62 224 143 / .12);color:var(--charge);font:700 1rem/1 var(--display)}
+.steps p{margin-top:8px;color:var(--dim);font-size:.975rem}
+.callout{margin-top:22px;padding:16px 18px;border:1px solid var(--hair);border-left:3px solid var(--mid);border-radius:12px;background:rgb(255 194 70 / .04);color:var(--dim);font-size:.95rem}
+.callout b{color:var(--text)}
+
+/* FAQ */
+.faq{margin-top:36px;max-width:52em}
+.faq details{border-bottom:1px solid var(--hair)}
+.faq summary{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:20px 0;cursor:pointer;list-style:none;font:600 1.05rem/1.35 var(--display)}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";flex:none;color:var(--dim);font:400 1.5rem/1 var(--body);transition:transform .2s}
+.faq details[open] summary::after{transform:rotate(45deg)}
+.faq details p{padding:0 0 20px;color:var(--dim)}
+
+/* bas de page */
+.links{display:flex;flex-wrap:wrap;gap:10px 22px;margin-top:8px}
+footer{padding-block:40px 56px;border-top:1px solid var(--hair);color:var(--faint);font-size:.9rem}
+footer .wrap{display:grid;gap:14px}
+
+/* apparition au défilement */
+.reveal{opacity:0;transform:translateY(18px);transition:opacity .7s,transform .7s cubic-bezier(.2,.8,.2,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}
+/* démo : faux bureau Windows avec le vrai panneau */
+.demo{--line:var(--hair2);--line2:var(--hair2);--bg2:var(--slate);--faint:var(--dim)}
+/* --- faux bureau ------------------------------------------------------- */
+.desk{position:relative;height:700px;border:1px solid var(--line);border-radius:12px;overflow:hidden;user-select:none;
+  background:#202d3b url("../img/wallpaper.svg") center/cover}
+.desk .hint{position:absolute;right:58px;bottom:58px;padding:7px 11px;border-radius:8px;background:#fff;color:#111;font-size:13px;font-weight:600;
+  box-shadow:0 6px 20px rgb(0 0 0 / .35);pointer-events:none;transition:opacity .3s}
+.desk .hint::after{content:"";position:absolute;right:16px;bottom:-5px;width:10px;height:10px;background:#fff;transform:rotate(45deg)}
+.desk.used .hint{opacity:0}
+.wbar{position:absolute;left:0;right:0;bottom:0;height:48px;display:flex;align-items:center;justify-content:flex-end;gap:4px;padding:0 10px;
+  background:rgb(28 28 30 / .92);backdrop-filter:blur(20px);border-top:1px solid rgb(255 255 255 / .06);color:#e8e8e8;font-size:12px}
+.wbar .start{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:6px}
+.wbar .start i{display:block;width:36px;height:36px;border-radius:6px;background:rgb(255 255 255 / .06)}
+.wbar .start i:first-child{background:rgb(255 255 255 / .06) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%2360b8ff' d='M3 3h8.5v8.5H3zm9.5 0H21v8.5h-8.5zM3 12.5h8.5V21H3zm9.5 0H21V21h-8.5z'/%3E%3C/svg%3E") center/18px no-repeat}
+.wtray{position:relative;display:grid;place-items:center;width:34px;height:40px;border:0;border-radius:5px;background:none;cursor:default;padding:0}
+.wtray:hover,.wtray.open{background:rgb(255 255 255 / .08)}
+.wtray canvas{width:18px;height:18px}
+.wtray.gone{display:none}
+.wclock{padding:0 8px;text-align:right;line-height:1.3}
+.flyout{position:absolute;right:12px;bottom:60px;width:320px;border-radius:10px;overflow:hidden;box-shadow:0 0 0 1px rgb(255 255 255 / .08),0 20px 50px rgb(0 0 0 / .5);
+  opacity:0;transform:translateY(16px);pointer-events:none;transition:opacity .16s,transform .2s cubic-bezier(.2,.8,.2,1);background:#1c1c1f}
+.flyout.show{opacity:1;transform:none;pointer-events:auto}
+.flyout iframe{display:block;width:320px;height:330px;border:0}
+.menu{position:absolute;min-width:230px;padding:4px;border-radius:8px;background:#2b2b2b;border:1px solid rgb(255 255 255 / .08);box-shadow:0 12px 32px rgb(0 0 0 / .45);
+  font-size:13px;color:#eee;display:none;z-index:5}
+.menu.show{display:block}
+.menu button{display:flex;align-items:center;gap:10px;width:100%;padding:7px 12px 7px 30px;border:0;border-radius:4px;background:none;color:inherit;font:inherit;text-align:left;cursor:default;position:relative}
+.menu button:hover{background:rgb(255 255 255 / .08)}
+.menu button.on::before{content:"";position:absolute;left:11px;top:50%;width:9px;height:5px;border:solid #eee;border-width:0 0 1.6px 1.6px;transform:translateY(-70%) rotate(-45deg)}
+.menu button.radio.on::before{width:6px;height:6px;border:0;border-radius:50%;background:#eee;transform:translateY(-50%);left:13px}
+.menu button.sub::after{content:"›";margin-left:auto;color:#aaa}
+.menu hr{height:1px;margin:4px 6px;border:0;background:rgb(255 255 255 / .1)}
+.toasts{position:absolute;right:12px;bottom:60px;display:flex;flex-direction:column;gap:8px;width:330px;max-width:calc(100% - 24px);z-index:4;pointer-events:none}
+.desk.open .toasts{right:344px}   /* panneau ouvert : les notifications à sa gauche */
+@media (max-width:720px){.desk.open .toasts{right:12px;bottom:auto;top:12px}}
+.toast{display:grid;grid-template-columns:16px 1fr;gap:4px 10px;padding:12px 14px;border-radius:8px;background:#2b2b2b;border:1px solid rgb(255 255 255 / .08);
+  box-shadow:0 12px 32px rgb(0 0 0 / .45);color:#eee;font-size:13px;line-height:1.4;animation:in .25s cubic-bezier(.2,.8,.2,1)}
+.toast img{width:16px;height:16px;border-radius:3px;margin-top:1px}
+.toast b{font-weight:600;font-size:12px;color:#ccc}
+.toast p{grid-column:2}
+.toast.out{opacity:0;transform:translateX(30px);transition:.25s}
+@keyframes in{from{opacity:0;transform:translateX(30px)}}
+.quit{position:absolute;inset:0 0 48px;display:none;place-items:center;text-align:center;color:#ddd;font-size:14px}
+.quit.show{display:grid}
+.quit button,.try button,.try select{padding:7px 12px;border:1px solid var(--line2);border-radius:7px;background:var(--bg2);color:var(--text);font:inherit;font-size:14px;cursor:pointer}
+.quit button{margin-top:10px}
+.try{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
+.try span{color:var(--faint);font-size:14px;margin-right:4px}
+.try select{margin-left:auto}
+.try button:hover,.try select:hover{border-color:var(--faint)}
+.try button[aria-pressed=true]{border-color:var(--text)}
+.demo-note{margin-top:12px;color:var(--faint);font-size:14px}
+@media (max-width:560px){.desk{height:660px}.desk .hint{right:50px}.wbar .start{display:none}}
+
+.try button[aria-pressed=true]{border-color:var(--charge);color:var(--charge-soft)}
+.try select{margin-left:auto}
+.hero-demo{min-width:0;display:flex;flex-direction:column;align-items:center}
+.hero-demo .desk{width:320px;height:auto;padding-bottom:58px;overflow:visible;border:0;border-radius:0;background:none}
+.hero-demo .desk::before{content:"";position:absolute;inset:8% -40% 20%;background:radial-gradient(closest-side,rgb(62 224 143 / .16),transparent);filter:blur(10px);z-index:-1}
+.hero-demo .flyout{position:relative;right:auto;bottom:auto;border-radius:16px;box-shadow:0 0 0 1px var(--hair2),0 50px 100px -30px #000}
+.hero-demo .flyout iframe{height:430px}
+.hero-demo .wbar{left:-14%;right:-14%;height:44px;border-radius:12px;background:rgb(32 32 38 / .85);border:1px solid var(--hair);backdrop-filter:blur(10px);color:var(--dim);font-size:.8rem}
+.hero-demo .wbar .start{display:none}
+.hero-demo .hint{right:-2%;bottom:56px;opacity:0}
+.hero-demo .desk:not(.open) .hint{opacity:1}
+.hero-demo .desk .toasts,.hero-demo .desk.open .toasts{left:12px;right:12px;top:12px;bottom:auto;width:auto}
+.hero-demo .quit{inset:0 0 58px}
+.hero-demo .try{justify-content:center;gap:6px;max-width:460px;margin-top:22px}
+.hero-demo .try button,.hero-demo .try select{padding:6px 10px;font-size:13px}
+.hero-demo .try select{margin-left:0}
+@media (max-width:560px){.hero-demo .wbar{left:-4%;right:-4%}}
+.lang{font-weight:600}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Aller au contenu</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="../"><img src="../img/logo.png" alt="" width="30" height="30">Onyx</a>
+    <nav aria-label="Sections">
+      <ul>
+        <li class="sections"><a href="#features">Fonctions</a></li>
+        <li class="sections"><a href="#devices">Appareils</a></li>
+        <li class="sections"><a href="#install">Installer</a></li>
+        <li class="sections"><a href="#faq">FAQ</a></li>
+        <li><a class="lang" href="../" hreflang="en" lang="en">EN</a></li>
+        <li><a class="gh" href="https://github.com/eliasm4r/Onyx">GitHub</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <div class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <h1>Onyx</h1>
+        <p class="lead">Toutes tes batteries, à un clic dans la barre des tâches.</p>
+        <p class="pitch">Manettes, casques, souris et écouteurs. Essaie-le ici.</p>
+        <div class="get">
+          <a class="download" href="https://github.com/eliasm4r/Onyx/releases/latest/download/Onyx.exe">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 5.5l7.5-1v7H3v-6zm0 13l7.5 1v-7H3v6zm8.5 1.1L21 21v-8.5h-9.5v7.1zm0-15.2v7.1H21V3l-9.5 1.4z"/></svg>
+            Télécharger pour Windows
+          </a>
+          <p class="release"><span id="version" data-label="Version">Dernière version</span> · Windows 10 / 11 · Gratuit</p>
+        </div>
+      </div>
+      <div class="demo hero-demo">
+  <div class="desk" id="desk" data-stage>
+    <div class="quit" id="quit"><div>Onyx est fermé.<br><button id="restart">Relancer Onyx</button></div></div>
+    <div class="toasts" id="toasts" aria-live="polite"></div>
+    <div class="flyout" id="fly"><iframe id="app" title="Panneau Onyx" data-src="app/panel.html" tabindex="-1"></iframe></div>
+    <div class="menu" id="menu" role="menu"></div>
+    <div class="menu" id="sub" role="menu"></div>
+    <div class="wbar">
+      <div class="start" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <button class="wtray" id="tray" aria-label="Onyx"><canvas id="ico" width="36" height="36"></canvas></button>
+      <div class="wclock" id="clock"></div>
+    </div>
+  </div>
+  <div class="try">
+    <button id="tPlug" aria-pressed="false">Brancher la DualSense</button>
+    <button id="tXbox" aria-pressed="false">Allumer la manette Xbox</button>
+    <button id="tDrain" aria-pressed="false">Utiliser la souris des heures</button>
+    <button id="tBuds" aria-pressed="false">Sortir les AirPods</button>
+    <select id="tLang" aria-label="Langue"></select>
+  </div>
+      </div>
+    </div>
+  </div>
+
+  <section id="features">
+    <div class="wrap">
+      <div class="intro reveal">
+        <h2>Fonctions</h2>
+      </div>
+      <div class="cards">
+        <article class="card reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8.5 5v10L12 22l-8.5-5V7z"/><path d="M12 22V12m0 0l8.5-5M12 12L3.5 7"/></svg><h3>Un vrai modèle 3D</h3><p>Ton appareil tourne au-dessus de la liste, à sa couleur.</p></article>
+        <article class="card reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/></svg><h3>Trouve tout seul</h3><p>Tu l'allumes, il apparaît. Rien à régler.</p></article>
+        <article class="card reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg><h3>Vrai temps restant</h3><p>Appris de la vitesse à laquelle chaque batterie se vide.</p></article>
+        <article class="card reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1112 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 003.4 0"/></svg><h3>Notifications utiles</h3><p>Faible, vide, chargée. Silencieux pendant que tu joues.</p></article>
+        <article class="card reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12h4m-2-2v4"/><circle cx="15" cy="11" r=".5"/><circle cx="17" cy="13" r=".5"/><path d="M7 5h10a5 5 0 015 5v3.5a3.5 3.5 0 01-6.3 2.1L14 14h-4l-1.7 1.6A3.5 3.5 0 012 13.5V10a5 5 0 015-5z"/></svg><h3>Réglages manette</h3><p>Barre lumineuse, LED joueur, vibration, extinction.</p></article>
+        <article class="card reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 11-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg><h3>Se met à jour</h3><p>Un clic quand une nouvelle version sort.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <section id="devices">
+    <div class="wrap">
+      <div class="intro reveal">
+        <h2>Appareils</h2>
+      </div>
+      <div class="families">
+        <article class="family reveal"><h3><span aria-hidden="true">🎮</span>Manettes</h3><div class="tags"><span>DualSense</span><span>DualSense Edge</span><span>DualShock 4</span><span>Xbox</span><span>Switch Pro</span><span>Joy-Con</span><span>8BitDo (mode Switch)</span></div></article>
+        <article class="family reveal"><h3><span aria-hidden="true">🎧</span>Casques</h3><div class="tags"><span>HyperX Cloud III S</span><span>Razer BlackShark V2 HyperSpeed</span><span>Corsair HS80, Virtuoso</span><span>Logitech G733, G435</span><span>SteelSeries</span><span>Roccat</span><span>Modèles HeadsetControl</span></div></article>
+        <article class="family reveal"><h3><span aria-hidden="true">🖱️</span>Souris</h3><div class="tags"><span>Logitech</span><span>Razer</span><span>SteelSeries Aerox, Prime, Rival</span><span>Corsair</span><span>Glorious</span><span>Lamzu</span><span>WLMouse</span><span>HyperX Pulsefire</span><span>Pulsar</span><span>Finalmouse</span><span>VXE / ATK</span><span>Keychron</span><span>MCHOSE</span><span>Darmoshark</span></div></article>
+        <article class="family reveal"><h3><span aria-hidden="true">⌨️</span>Claviers et plus</h3><div class="tags"><span>Logitech</span><span>Razer</span><span>Corsair</span><span>AULA F75</span><span>Toute batterie HID standard</span><span>Écouteurs, souris, claviers Bluetooth</span></div></article>
+      </div>
+      <p class="note reveal"><a href="https://github.com/eliasm4r/Onyx#supported-devices">Liste complète</a> · <a href="https://github.com/eliasm4r/Onyx/issues">Le tien manque ?</a></p>
+    </div>
+  </section>
+
+  <section id="install">
+    <div class="wrap">
+      <div class="intro reveal">
+        <h2>Installer</h2>
+      </div>
+      <ol class="steps">
+        <li class="reveal"><h3>Télécharge</h3><p>Un seul fichier, <a href="https://github.com/eliasm4r/Onyx/releases/latest/download/Onyx.exe"><code>Onyx.exe</code></a>.</p></li>
+        <li class="reveal"><h3>Lance-le</h3><p>Double-clic.</p></li>
+        <li class="reveal"><h3>C'est tout</h3><p>Il vit à côté de l'horloge.</p></li>
+      </ol>
+      <p class="callout reveal" id="smartscreen"><b>Alerte SmartScreen ?</b> <i>Informations complémentaires</i> → <i>Exécuter quand même</i>.</p>
+    </div>
+  </section>
+
+  <section id="faq">
+    <div class="wrap">
+      <div class="intro reveal"><h2>FAQ</h2></div>
+      <div class="faq">
+        <details class="reveal"><summary>C'est gratuit ? C'est sûr ?</summary><p>Oui. Pas de pub, pas de compte, pas de pistage, open source.</p></details>
+        <details class="reveal"><summary>Mon casque ou ma souris n'est pas dans la liste.</summary><p>Clic droit sur l'icône → <b>Copier le rapport de diagnostic</b>, colle-le dans <a href="https://github.com/eliasm4r/Onyx/issues">une issue</a>.</p></details>
+        <details class="reveal"><summary>Ça ralentit mes jeux ?</summary><p>Non. Quelques millisecondes toutes les 5 secondes.</p></details>
+        <details class="reveal"><summary>Mac ou Linux ?</summary><p>Windows 10 et 11 seulement, pour l'instant.</p></details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="links">
+      <a href="https://github.com/eliasm4r/Onyx">Code source</a>
+      <a href="https://github.com/eliasm4r/Onyx/issues">Signaler un problème</a>
+    </div>
+    <p>Sans lien avec les fabricants. Modèles 3D CC BY 4.0, crédits dans le README.</p>
+  </div>
+</footer>
+
+<script src="../demo.js"></script>
+<script>
+"use strict";
+// Version et téléchargements depuis l'API GitHub ; sans réseau la page garde son texte.
+(function () {
+  const KEY = "onyx-site", HOUR = 3600e3;
+  function show(d) {
+    const v = document.getElementById("version"), dl = document.getElementById("downloads");
+    if (/^\d+(\.\d+){1,3}$/.test(d.tag)) v.textContent = "Version " + d.tag;
+    if (d.count > 0 && dl) { dl.querySelector("b").textContent = d.count.toLocaleString("en"); dl.hidden = false; }
+  }
+  try { const s = JSON.parse(sessionStorage.getItem(KEY)); if (s && Date.now() - s.at < HOUR) return show(s); } catch (e) {}
+  fetch("https://api.github.com/repos/eliasm4r/Onyx/releases?per_page=100", { headers: { Accept: "application/vnd.github+json" } })
+    .then(r => r.ok ? r.json() : Promise.reject(r.status))
+    .then(rels => {
+      const pub = rels.filter(r => !r.draft);
+      const d = { tag: String((pub[0] || {}).tag_name || "").replace(/^v/, ""), at: Date.now(),
+                  count: pub.reduce((n, r) => n + (r.assets || []).reduce((m, a) => m + (a.download_count || 0), 0), 0) };
+      show(d);
+      try { sessionStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {}
+    }).catch(() => {});
+})();
+// Apparition au défilement, jauges qui se remplissent.
+(function () {
+  const els = document.querySelectorAll(".reveal");
+  const fill = el => { const i = el.querySelector(".bar i"); if (i) i.style.width = el.dataset.pct + "%"; };
+  if (!("IntersectionObserver" in window)) { els.forEach(e => { e.classList.add("in"); fill(e); }); return; }
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return;
+    e.target.classList.add("in"); fill(e.target); io.unobserve(e.target);
+  }), { rootMargin: "0px 0px -8% 0px" });
+  els.forEach(e => io.observe(e));
+})();
+</script>
+</body>
+</html>
