@@ -453,13 +453,19 @@ def parse_bragi(r, target):
     return int.from_bytes(bytes(r[4:8]), 'little') if r[3] == 0x00 else False   # False : réponse, mais propriété refusée
 
 
+_bragi_last = [None]   # dernière réponse brute, pour le rapport de diagnostic quand rien n'est lisible
+
+
 def _bragi_get(h, target, prop, timeout=300):
     for _ in range(32):                              # vide les rapports en attente (notifications)
-        if not h.read(64, 0):
+        if not h.read(64, 1):                        # 1 ms : read(…, 0) attendrait indéfiniment
             break
     h.write(bytes([0x02, target, 0x02, prop]).ljust(64, b'\0'))
     for _ in range(8):
-        v = parse_bragi(h.read(64, timeout), target)
+        r = h.read(64, timeout)
+        if r:
+            _bragi_last[0] = bytes(r[:12]).hex(' ')
+        v = parse_bragi(r, target)
         if v is not None:
             return v
     return None
@@ -523,6 +529,10 @@ def read_corsair():
                 h.close()
             if b:
                 break
+            msg = f'corsair {pid:04x} {kind}: no battery, last reply {_bragi_last[0] if kind == "bragi" else "-"}'
+            if msg not in LOG:                       # une fois, pas à chaque scan
+                LOG.append(msg)
+            _bragi_last[0] = None
         if not answered:
             continue
         kind = 'headset' if HEADSET_WORDS.search(name) else 'keyboard' if re.search(r'keyboard|k\d{2}', name, re.I) else 'mouse'
@@ -718,7 +728,7 @@ def _bs_query(h, cmd, domain):
     seq = 0x60 | (_bs_seq[0] & 0x1F)
     _bs_seq[0] += 1
     for _ in range(32):                              # vide les rapports en attente
-        if not h.read(64, 0):
+        if not h.read(64, 1):                        # 1 ms : read(…, 0) attendrait indéfiniment
             break
     h.write(bs_frame(seq, cmd, domain))
     end, got = time.time() + .5, []
@@ -1274,7 +1284,9 @@ def self_test():
     class FakeBragi:
         def __init__(s, replies): s.replies, s.queue, s.sent = replies, [], []
         def write(s, b): s.sent.append(bytes(b)); s.queue += [[0x01, 0x01, 0x12, 0, 1, 0, 0, 0], s.replies.get((b[1], b[3]), [])]
-        def read(s, n, t): return s.queue.pop(0) if s.queue else []
+        def read(s, n, t):
+            assert t, 'read(…, 0) bloque sur un vrai appareil sans rapport en attente'
+            return s.queue.pop(0) if s.queue else []
     reply = lambda t, v: [0x01, 0x00 if t == 8 else 0x01, 0x02, 0x00] + list(v.to_bytes(4, 'little')) + [0] * 56
     f = FakeBragi({(0x09, 0x0F): reply(9, 764), (0x09, 0x10): reply(9, 1)})
     assert corsair_battery(f) == (76, True) and f.sent[0][:5] == bytes([0x02, 0x09, 0x02, 0x0F, 0x00]) and len(f.sent[0]) == 64
@@ -1353,7 +1365,9 @@ def self_test():
         def write(s, b):
             if b[10] in s.vals:
                 s.queue += [[0x02, 0, 0x7F] + [0] * 61, ack(b[2], b[10], s.vals[b[10]])]   # une notification parasite d'abord
-        def read(s, n, t): return s.queue.pop(0) if s.queue else []
+        def read(s, n, t):
+            assert t, 'read(…, 0) bloque sur un vrai appareil sans rapport en attente'
+            return s.queue.pop(0) if s.queue else []
     assert blackshark_battery(FakeBS({0x21: 64, 0x2A: 1}), 0x80) == (64, True)
     assert blackshark_battery(FakeBS({0x21: 90}), 0x80) == (90, False)          # pas de réponse à 0x2A : pas en charge
     assert blackshark_battery(FakeBS({}), 0x80) is None                         # casque éteint
