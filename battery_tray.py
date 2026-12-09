@@ -516,6 +516,9 @@ def pick_release(rels, version):
     return best
 
 
+UPDATE_EVERY_S = 6 * 3600
+
+
 def check_update():
     try:
         req = urllib.request.Request(f'https://api.github.com/repos/{REPO}/releases?per_page=10', headers={'User-Agent': APP})
@@ -934,8 +937,12 @@ def poll_loop():
     threading.Thread(target=icon.run, daemon=True).start()
     if prefs()['auto_update'] and not IS_DEMO:
         threading.Thread(target=check_update, daemon=True).start()
-    flags, first, pending = {}, True, []
+    flags, first, pending, checked = {}, True, [], time.time()
     while not stopping.is_set():
+        # Onyx peut tourner des jours : on recherche une mise à jour toutes les 6 h, jamais en plein jeu ni panneau ouvert
+        if time.time() - checked > UPDATE_EVERY_S and prefs()['auto_update'] and not IS_DEMO and not panel._visible and not busy():
+            checked = time.time()
+            threading.Thread(target=check_update, daemon=True).start()
         try:
             pending = poll_once(flags, first, pending)
         except Exception:                            # une erreur ne doit jamais figer le panneau sur « Recherche »
