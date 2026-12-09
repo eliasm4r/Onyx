@@ -122,7 +122,8 @@ def devices():
             continue
         left, full_in = eta(d['k'], d['pct'], d['chg'], d.get('hours')) if on and d['pct'] is not None else (None, None)
         x = dict(d, on=on, name=settings['names'].get(d['k']) or tr(d['name']), orig=tr(d['name']), link=tr(d['link']),
-                 color=settings['colors'].get(d['k']), cfg=settings['lights'].get(d['k'], {}), left=left, full_in=full_in, pad=d['k'] in D.PADS or IS_DEMO and d['type'] in ('ps5', 'ps4'))
+                 color=settings['colors'].get(d['k']), cfg=settings['lights'].get(d['k'], {}), left=left, full_in=full_in, pad=d['k'] in D.PADS or IS_DEMO and d['type'] in ('ps5', 'ps4'),
+                 calib=on and (D.calib_ok(d['k']) or IS_DEMO and d['type'] in ('ps5', 'ps4')))   # câble USB branché maintenant
         x['light'] = light_of(x)
         out.append(x)
     return out
@@ -622,6 +623,13 @@ class Panel:
 
     def vibrate(self, k):
         return IS_DEMO or D.pad_vibrate(k)
+
+    def calibrate(self, k, action):
+        """Calibration des joysticks (center, range_begin, range_end, save) -> [ok, détail]."""
+        if IS_DEMO:
+            time.sleep(1)
+            return [True, 'temporary']
+        return list(D.pad_calibrate(k, action))
 
     def power_off(self, k):
         return IS_DEMO or D.bt_disconnect((seen.get(k) or {}).get('mac'))

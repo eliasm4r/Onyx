@@ -27,6 +27,7 @@ SONY = 0x054C
 PS5_PIDS = {0x0CE6: '@dualsense', 0x0DF2: '@dualsense_edge'}
 PS4_PIDS = {0x05C4: '@ds4', 0x09CC: '@ds4', 0x0BA0: '@ds4'}
 PADS = {}      # clé -> (chemin HID, ps5, bluetooth) : pour leur envoyer lumière / vibrations
+PAD_PID = {}   # clé -> product id (la DualSense Edge n'a pas la même calibration)
 _macs = {}     # chemin HID -> adresse MAC (lue une fois)
 
 
@@ -95,9 +96,9 @@ def read_playstation():
             t = 'ps5' if ps5 else 'ps4'
             n = sum(x['type'] == t for x in out)
             k = f'{t}:{mac}' if mac else f'{t}:{n}'
-            PADS[k] = (d['path'], ps5, p[2] == 'Bluetooth')
+            PADS[k], PAD_PID[k] = (d['path'], ps5, p[2] == 'Bluetooth'), pid
             out.append(dev(k, t, (PS5_PIDS if ps5 else PS4_PIDS)[pid], p[2], p[0], p[1], hours=7 if ps5 else 6,
-                           legacy=f'{t}:{n}', mac=mac))
+                           legacy=f'{t}:{n}', mac=mac, calib=calib_ok(k)))
     return out
 
 
@@ -164,6 +165,95 @@ def pad_send(k, **kw):
         return False
     finally:
         h.close()
+
+
+# ---------------------------------------------------------------- calibration des joysticks
+# Faite par la manette elle-même, avec les commandes de l'outil dualshock-tools (the_al, licence MIT) :
+# centre = joysticks lâchés, amplitude = joysticks tournés contre leur bord. La manette l'applique tout de suite mais
+# l'oublie à l'extinction, sauf si on l'enregistre (déverrouillage puis verrouillage de sa mémoire). Câble USB seulement :
+# en Bluetooth ces rapports ont un autre format.
+CAL_STEP, CAL_WHAT = {'begin': 1, 'end': 2, 'sample': 3}, {'center': 1, 'range': 2}
+CAL_LOCK = threading.Lock()
+
+
+class CalError(Exception):
+    pass
+
+
+def calib_ok(k):
+    return k in PADS and not PADS[k][2] and PAD_PID.get(k) != 0x0DF2   # USB, pas la DualSense Edge
+
+
+def cal_expect(ps5, step, what):
+    """Rapport de réponse -> 4 premiers octets attendus pour une étape (sinon la manette n'a pas accepté)."""
+    a, b = CAL_STEP[step], CAL_WHAT[what]
+    if ps5:
+        return {0x83: bytes([0x83, 1, b, 2 if a == 2 else 1])}
+    return {0x91: bytes([0x91, 1, b, 2 if a == 2 else 1]), 0x92: bytes([0x92, 1, b, 1 if a == 2 else 0xFF])}
+
+
+def cal_step(h, ps5, step, what):
+    h.send_feature_report(bytes([0x82 if ps5 else 0x90, CAL_STEP[step], 1, CAL_WHAT[what]]))   # hidapi complète à la taille du rapport
+    time.sleep(.05 if ps5 else .2)
+    for rid, want in cal_expect(ps5, step, what).items():
+        got = bytes(h.get_feature_report(rid, 64)[:4])
+        if got != want:
+            raise CalError(f'{step} {what}: {rid:02x} -> {got.hex()}')
+
+
+def nv_status(h, ps5):
+    """'temporary' (verrouillée : la calibration ne survit pas à l'extinction), 'permanent', 'pending_reboot' ou 'unknown'."""
+    if ps5:
+        h.send_feature_report(bytes([0x80, 3, 3]))
+        r = bytes(h.get_feature_report(0x81, 64))
+        return {0x03030201: 'temporary', 0x03030200: 'permanent', 0x15010100: 'pending_reboot'}.get(int.from_bytes(r[1:5], 'big'), 'unknown')
+    h.send_feature_report(bytes([0x08, 0xFF, 0, 12]))
+    r = bytes(h.get_feature_report(0x11, 64))
+    return {1: 'temporary', 0: 'permanent'}.get(r[1] if len(r) > 1 else None, 'unknown')
+
+
+def nv_save(h, ps5):
+    """Écrit la calibration courante dans la mémoire de la manette : déverrouiller puis reverrouiller."""
+    if ps5:
+        h.send_feature_report(bytes([0x80, 3, 2, 101, 50, 64, 12])); h.get_feature_report(0x81, 64)
+        h.send_feature_report(bytes([0x80, 3, 1])); h.get_feature_report(0x81, 64)
+    else:
+        h.send_feature_report(bytes([0xA0, 10, 2, 0x3E, 0x71, 0x7F, 0x89])); time.sleep(.1)
+        h.send_feature_report(bytes([0xA0, 10, 1, 0])); time.sleep(.1)
+    if nv_status(h, ps5) != 'temporary':             # la manette doit être revenue verrouillée
+        raise CalError('save: controller did not lock again')
+
+
+def pad_calibrate(k, action):
+    """action : center | range_begin | range_end | save | status. -> (ok, état mémoire ou erreur)."""
+    if not calib_ok(k):
+        return False, 'usb'
+    path, ps5, _ = PADS[k]
+    with CAL_LOCK:
+        h = hid.device()
+        try:
+            h.open_path(path)
+            if action == 'center':                   # comme dualshock-tools : début, 4 mesures, fin
+                cal_step(h, ps5, 'begin', 'center')
+                for _ in range(4):
+                    time.sleep(.2)
+                    cal_step(h, ps5, 'sample', 'center')
+                time.sleep(.5)
+                cal_step(h, ps5, 'end', 'center')
+            elif action == 'range_begin':
+                cal_step(h, ps5, 'begin', 'range')
+            elif action == 'range_end':
+                cal_step(h, ps5, 'end', 'range')
+            elif action == 'save':
+                nv_save(h, ps5)
+            elif action != 'status':
+                return False, 'action'
+            return True, nv_status(h, ps5)
+        except (OSError, ValueError, CalError) as e:
+            LOG.append(f'calibration {k} {action}: {e!r}')
+            return False, str(e)
+        finally:
+            h.close()
 
 
 def pad_vibrate(k):
@@ -1190,6 +1280,39 @@ def self_test():
     assert corsair_battery(f) == (76, True) and f.sent[0][:5] == bytes([0x02, 0x09, 0x02, 0x0F, 0x00]) and len(f.sent[0]) == 64
     assert corsair_battery(FakeBragi({(0x08, 0x0F): reply(8, 1000), (0x08, 0x10): reply(8, 2)})) == (100, False)   # filaire
     assert corsair_battery(FakeBragi({})) is None                       # récepteur seul, casque éteint
+    assert cal_expect(True, 'begin', 'center') == {0x83: bytes.fromhex('83010101')}
+    assert cal_expect(True, 'end', 'range') == {0x83: bytes.fromhex('83010202')}
+    assert cal_expect(False, 'sample', 'center') == {0x91: bytes.fromhex('91010101'), 0x92: bytes.fromhex('920101ff')}
+    assert cal_expect(False, 'end', 'center') == {0x91: bytes.fromhex('91010102'), 0x92: bytes.fromhex('92010101')}
+    assert cal_expect(False, 'end', 'range') == {0x91: bytes.fromhex('91010202'), 0x92: bytes.fromhex('92010201')}
+
+    class FakeDS5:
+        def __init__(self, refuse=False): self.sent, self.last, self.refuse, self.locked = [], None, refuse, True
+        def open_path(self, p): pass
+        def close(self): pass
+        def send_feature_report(self, b):
+            self.sent.append(bytes(b)); self.last = bytes(b)
+            if b[:3] == bytes([0x80, 3, 2]): self.locked = False
+            if b[:3] == bytes([0x80, 3, 1]): self.locked = True
+        def get_feature_report(self, rid, n):
+            if rid == 0x83:
+                a, b = self.last[1], self.last[3]
+                return list(bytes([0x83, 1, b, 2 if a == 2 else 1 if not self.refuse else 9]))
+            return [0x81] + list((0x03030201 if self.locked else 0x03030200).to_bytes(4, 'big'))
+    real, PADS['t'], PAD_PID['t'] = hid.device, ('p', True, False), 0x0CE6
+    try:
+        f = FakeDS5(); hid.device = lambda: f
+        assert pad_calibrate('t', 'center') == (True, 'temporary')
+        assert [x[:4] for x in f.sent[:6]] == [bytes([0x82, 1, 1, 1])] + [bytes([0x82, 3, 1, 1])] * 4 + [bytes([0x82, 2, 1, 1])]
+        assert pad_calibrate('t', 'save') == (True, 'temporary') and bytes([0x80, 3, 2, 101, 50, 64, 12]) in f.sent
+        f = FakeDS5(refuse=True); hid.device = lambda: f
+        assert pad_calibrate('t', 'range_begin')[0] is False                     # réponse inattendue : arrêt, pas de suite
+        PADS['t'] = ('p', True, True)
+        assert pad_calibrate('t', 'center') == (False, 'usb')                    # Bluetooth : refusé avant tout envoi
+        PADS['t'], PAD_PID['t'] = ('p', True, False), 0x0DF2
+        assert not calib_ok('t')                                                 # DualSense Edge : refusée
+    finally:
+        hid.device = real; PADS.pop('t'); PAD_PID.pop('t')
     assert parse_void([0x64, 0, 0x80 | 57, 0xB1, 1]) == (57, False) and parse_void([0x64, 0, 90, 0xB1, 5]) == (90, True)
     assert parse_void([0x64, 0, 50, 0xB1, 0]) is None and parse_void([0x01, 0, 50, 0xB1, 1]) is None and parse_void([]) is None
     hs80 = [dict(vendor_id=CORSAIR, product_id=0x0A6B, product_string='CORSAIR HS80 RGB Wireless Gaming Receiver', usage_page=up,

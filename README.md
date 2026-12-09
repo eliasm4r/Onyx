@@ -215,6 +215,7 @@ python -m PyInstaller Onyx.spec   # build dist\Onyx.exe
   [rivalcfg](https://github.com/flozz/rivalcfg); Logitech HID++ battery decoding and voltage curve from [Solaar](https://github.com/pwr-Solaar/Solaar).
 - Razer BlackShark V2 HyperSpeed protocol reverse-engineered by [justik13](https://github.com/justik13/razer-blackshark-v2-hyperspeed-webhid)
   and [blackshark-battery](https://github.com/arkady-emelyanov/blackshark-battery).
+- DualSense and DualShock 4 stick calibration commands from [dualshock-tools](https://github.com/dualshock-tools/dualshock-tools.github.io) by the_al (MIT).
 - [Inter](https://rsms.me/inter/) font (OFL).
 
 ## Legal

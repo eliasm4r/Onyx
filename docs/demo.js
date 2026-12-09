@@ -15,7 +15,7 @@
                  game_mode: true, red_dot: true, spin: true, theme: 'dark', light_battery: false, auto_update: true, show_off: true};
   // appareils inventés ; hours = autonomie annoncée, sert à « x h restantes »
   const devs = [
-    {k: 'ps5:demo', type: 'ps5', name: '@dualsense', link: 'Bluetooth', pct: 72, chg: false, on: true, hours: 7},
+    {k: 'ps5:demo', type: 'ps5', name: '@dualsense', link: 'USB', pct: 72, chg: false, on: true, hours: 7, calib: true},
     {k: 'xbox:0', type: 'xbox', name: '@xbox', link: '@wireless', pct: 58, chg: false, on: false, hours: 30},
     {k: 'hc:1038:2202', type: 'headset', name: 'Arctis Nova 7', link: '@wireless', pct: 41, chg: false, on: true, hours: 38,
      hc: '1038:2202', caps: ['sidetone', 'lights', 'inactive time', 'equalizer preset'], presets: ['Default', 'Bass Boost', 'Smiley']},
@@ -61,6 +61,7 @@
     forget(k) { delete st.colors[k]; delete st.names[k]; delete st.lights[k]; push(); },
     pad(k, what, v) { (st.lights[k] = st.lights[k] || {})[what] = v; push(); },
     vibrate() { return true; },
+    calibrate() { return new Promise(r => setTimeout(() => r([true, 'temporary']), 900)); },   // démo : rien n'est envoyé
     power_off(k) { const d = devs.find(x => x.k === k); if (d) { d.on = false; push(); } return true; },
     headset() { return true; },
     report() { toast(T('n_report')); },

@@ -146,6 +146,8 @@ body.paged .page{display:block}
 .pt-btns span{display:grid;place-items:center;height:28px;border-radius:7px;background:rgba(var(--fg),.06);font-size:11px;color:var(--muted);transition:background .06s}
 .pt-btns span.ok{color:var(--text);box-shadow:inset 0 0 0 1px var(--ok)}
 .pt-btns span.on{background:var(--text);color:var(--bg)}
+.pt-cal{margin-top:6px;font-size:11.5px;color:var(--muted);min-height:16px}
+.pt-cal.ok{color:var(--ok)}.pt-cal.bad{color:var(--low)}
 .btn.small{display:inline-block;width:auto;margin:0;padding:4px 10px;font-size:11.5px}
 .ver{margin-top:12px;font-size:11px;color:var(--muted);text-align:center}
 
@@ -520,9 +522,43 @@ function renderTest(k){
     <div class="hint">${t('pt_round')}</div>
     <h2>${t('pt_triggers')}</h2>${[[6, labels[6]], [7, labels[7]]].map(([i, n]) => `<div class="pt-trig"><span>${n}</span><div><i id="ptT${i}"></i></div><span id="ptV${i}">0</span></div>`).join('')}
     <h2>${t('pt_buttons')} <span id="ptCount"></span></h2><div class="pt-btns">${labels.map((n, i) => `<span id="ptB${i}">${n}</span>`).join('')}</div>
-    <button class="btn" id="ptReset">${t('pt_reset')}</button>`;
+    <button class="btn" id="ptReset">${t('pt_reset')}</button>` +
+    (d.calib ? `<h2>${t('pt_cal')}</h2><div class="hint">${t('pt_cal_hint')}</div>
+      <button class="btn" id="ptCenter">${t('pt_center')}</button><button class="btn" id="ptRange">${t('pt_range')}</button>
+      <button class="btn" id="ptSave" disabled>${t('pt_save')}</button><div class="pt-cal" id="ptCal" aria-live="polite"></div>`
+     : d.pad ? `<h2>${t('pt_cal')}</h2><div class="hint">${t('pt_cal_usb')}</div>` : '');
   const run = {k: 'test:' + k, maxr: [new Array(PT_SECTORS).fill(0), new Array(PT_SECTORS).fill(0)], seen: new Set()};
   $('ptReset').addEventListener('click', () => { run.maxr.forEach(m => m.fill(0)); run.seen.clear(); labels.forEach((_, i) => $('ptB' + i).classList.remove('ok')); });
+  if (d.calib){
+    // la manette se calibre elle-même ; une étape à la fois, boutons bloqués pendant qu'elle travaille
+    let ranging = false, confirm = false;
+    const msg = (text, cls = '') => { $('ptCal').textContent = text; $('ptCal').className = 'pt-cal ' + cls; };
+    const busy = on => ['ptCenter', 'ptRange', 'ptSave'].forEach(id => $(id).disabled = on || (id === 'ptSave' && !$('ptSave').dataset.ready));
+    const call = async (action, wait, done) => {
+      busy(true); msg(wait);
+      const r = await api()?.calibrate(k, action);
+      busy(false);
+      if (r && r[0]){ msg(done, 'ok'); return true; }
+      msg(t('pt_cal_fail'), 'bad'); return false;
+    };
+    $('ptCenter').addEventListener('click', async () => {
+      if (await call('center', t('pt_center_busy'), t('pt_center_ok'))){ $('ptSave').dataset.ready = 1; busy(false); }
+    });
+    $('ptRange').addEventListener('click', async () => {
+      if (!ranging){
+        if (await call('range_begin', '…', t('pt_range_busy'))){ ranging = true; $('ptRange').textContent = t('pt_range_end');
+          run.maxr.forEach(m => m.fill(0)); $('ptCenter').disabled = true; }
+        return;
+      }
+      ranging = false; $('ptRange').textContent = t('pt_range');
+      if (await call('range_end', '…', t('pt_range_ok'))){ $('ptSave').dataset.ready = 1; busy(false); }
+    });
+    $('ptSave').addEventListener('click', async () => {
+      if (!confirm){ confirm = true; $('ptSave').textContent = t('pt_save_confirm'); msg(t('pt_save_warn')); return; }
+      confirm = false; $('ptSave').textContent = t('pt_save');
+      if (await call('save', '…', t('pt_saved'))){ delete $('ptSave').dataset.ready; busy(false); }
+    });
+  }
   const frame = () => {
     if (page !== run.k || !visible) return;          // page quittée : la boucle s'arrête
     const g = ptPick(d.type);
