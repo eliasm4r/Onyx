@@ -119,3 +119,9 @@ Constat : sur un portable avec du Bluetooth, les appareils appairés mais étein
 
 - [x] Panneau jamais plus haut que l'écran (écran « Tester la manette » coupé en haut sur un portable) : fenêtre bornée à la zone de travail, les pages défilent
 - [x] Release 0.3.3
+
+## 12. Pote : Razer Nari Ultimate pas détecté (rapport 0.3.2 du 2026-12-09)
+- [x] **Cause** : dongle `1532:051a`, seule l'interface 5 est exposée et son nom HID est « Razer Hid Interface » ; aucun lecteur ne le connaissait et le détecteur de casques inconnus cherche des mots (headset, nari…) dans ce nom seulement → rien d'affiché
+- [x] **Lecteur Nari Ultimate / Barracuda X (dongle `0536`)** : rapport feature 0xFF de 64 octets sur la page 0xFF00, requête `ff 0a 00 fd 04 12 f1 02 05`, % octet 14, mV octets 12-13, état octet 9 (05 charge, 06 plein) ; cache vide `ff 01 00` = casque éteint ; pas de réponse reconnue = « batterie non lisible » (pas « déconnecté »). Testé sur une trame réelle (Modzeleczek/RazerNariBatteryLevel) — **à confirmer chez le pote**
+- [x] **Pour les autres appareils** : nom de la partie audio lu dans le registre Windows (`Enum\USB`, classe Son) ; le détecteur de casques inconnus l'utilise aussi (+ modèles sans fil par nature : Nari, Barracuda, Virtuoso, Maxwell, INZONE H…), et le rapport l'affiche à côté de chaque appareil HID `(audio: …)`
+- [ ] **Pote : tester la 0.3.4** et renvoyer le rapport (la section `[sources]` contient les trames `nari …` reçues)

@@ -2,7 +2,7 @@
 {k: id stable, type: ps5|ps4|xbox|switch|headset|mouse|keyboard|earbuds|other, name, link, pct, chg, on, hours, ...}
 pct peut valoir None (appareil trouvé mais batterie illisible). Un nom ou une liaison qui commence par @ est une clé de traduction.
 Une source qui plante ne casse jamais les autres (voir scan())."""
-import ctypes, json, os, re, subprocess, sys, threading, time, traceback, uuid, zlib
+import ctypes, json, os, re, subprocess, sys, threading, time, traceback, uuid, winreg, zlib
 from ctypes import wintypes
 import hid
 
@@ -474,15 +474,55 @@ HEADSET_WORDS = re.compile(r'headset|headphone|casque|arctis|cloud|kraken|barrac
 WIRELESS_WORDS = re.compile(r'wireless|sans fil|2\.4|dongle|receiver|lightspeed|hyperspeed|slipstream', re.I)
 
 
-def unknown_headsets(hid_list, known, brands=()):
-    """Casques sans fil reconnus par leur nom USB mais dont aucune source ne lit la batterie.
-    brands : marques dont un casque est déjà lu ; un autre de la même marque est le même casque vu par son câble."""
-    out, seen = [], set(known)
+# casques qui n'existent qu'en sans fil, même si leur nom ne le dit pas
+WIRELESS_MODELS = re.compile(r'nari|barracuda|virtuoso|maxwell|inzone\s*h|g435|g733|g935|cloud\s*(flight|mix)', re.I)
+MEDIA_CLASS = '{4d36e96c-e325-11ce-bfc1-08002be10318}'   # classe Windows « Son, vidéo et contrôleurs de jeu »
+_audio = [0, {}]
+
+
+def audio_names(every=60):
+    """(vid, pid) -> nom que Windows donne à la partie audio de l'appareil USB. Pour un casque c'est le vrai modèle,
+    même quand sa partie HID s'appelle « Razer Hid Interface ». Registre relu au plus toutes les `every` s."""
+    if time.time() - _audio[0] < every:
+        return _audio[1]
+    out = {}
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r'SYSTEM\CurrentControlSet\Enum\USB') as root:
+            for i in range(winreg.QueryInfoKey(root)[0]):
+                hw = winreg.EnumKey(root, i)
+                m = re.match(r'VID_([0-9A-F]{4})&PID_([0-9A-F]{4})', hw, re.I)
+                if not m:
+                    continue
+                with winreg.OpenKey(root, hw) as k:
+                    for j in range(winreg.QueryInfoKey(k)[0]):
+                        with winreg.OpenKey(k, winreg.EnumKey(k, j)) as inst:
+                            try:
+                                if winreg.QueryValueEx(inst, 'ClassGUID')[0].lower() != MEDIA_CLASS:
+                                    continue
+                                name = winreg.QueryValueEx(inst, 'FriendlyName')[0].split(';')[-1].strip()
+                            except OSError:
+                                continue
+                            if name and not re.fullmatch(r'usb\d? (digital )?audio( device)?', name, re.I):   # nom générique : inutile
+                                out[int(m[1], 16), int(m[2], 16)] = name
+    except OSError:
+        LOG.append(traceback.format_exc())
+    _audio[:] = [time.time(), out]
+    return out
+
+
+def unknown_headsets(hid_list, known, brands=(), audio=None):
+    """Casques sans fil reconnus par leur nom (USB ou audio Windows) mais dont aucune source ne lit la batterie :
+    affichés « batterie non lisible » plutôt que pas du tout. brands : marques dont un casque est déjà lu ;
+    un autre de la même marque est le même casque vu par son câble."""
+    out, seen, audio = [], set(known), audio or {}
     for d in hid_list:
         vp, name = (d['vendor_id'], d['product_id']), (d['product_string'] or '').strip()
-        if vp in seen or vp[0] in brands or not (HEADSET_WORDS.search(name) and WIRELESS_WORDS.search(name)):
+        both = f'{name} {audio.get(vp, "")}'
+        if vp in seen or vp[0] in brands or not (HEADSET_WORDS.search(both) and (WIRELESS_WORDS.search(both) or WIRELESS_MODELS.search(both))):
             continue
         seen.add(vp)
+        if audio.get(vp) and not HEADSET_WORDS.search(name):   # nom HID générique : celui de Windows
+            name = audio[vp]
         out.append(dev(f'usb:{vp[0]:04x}:{vp[1]:04x}', 'headset', RECEIVER_SUFFIX.sub('', name) or name, '@wireless', None, False, usb=vp))
     return out
 
@@ -846,6 +886,63 @@ def read_blackshark():
         return [dev('razer:blackshark', 'headset', 'Razer BlackShark V2 HyperSpeed', '@24ghz', None, False, on=False, usb=(RAZER, seen_off))]
     return []
 
+
+# ---------------------------------------------------------------- Razer Nari Ultimate, Barracuda X (ancien dongle) : rapport feature 0xFF de 64 octets
+NARI = {0x051A: 'Razer Nari Ultimate', 0x0536: 'Razer Barracuda X'}
+NARI_QUERY = bytes([0xFF, 0x0A, 0x00, 0xFD, 0x04, 0x12, 0xF1, 0x02, 0x05])
+NARI_HEAD = [0x0F, 0x05, 0xFE, 0x12, 0x04, 0x1F, 0x08, 0x05]
+
+
+def parse_nari(r):
+    """(%, en charge) ; OFF si le dongle n'a rien de neuf (casque éteint) ; None si ce n'est pas la réponse.
+    Réponse : ff + en-tête, [9] état (03 sur batterie, 05 en charge, 06 pleine), [12..13] mV, [14] %."""
+    d = list(r or [])
+    if len(d) < 15 or d[0] != 0xFF:
+        return None
+    if d[1:3] == [0x01, 0x00]:                        # cache vide : pas de réponse du casque
+        return vendors.OFF
+    if d[1:9] != NARI_HEAD:
+        return None
+    return (d[14], d[9] in (0x05, 0x06)) if 0 < d[14] <= 100 else vendors.OFF
+
+
+def nari_battery(h):
+    """SET (arme la requête) puis GET ~100 ms après : le GET renvoie le dernier état connu du dongle."""
+    for n in (64, 65):                                # taille du rapport selon le pilote : avec ou sans octet en plus
+        try:
+            if h.send_feature_report(NARI_QUERY.ljust(n, b'\0')) < 0:
+                continue
+            for _ in range(5):
+                time.sleep(.1)
+                r = h.get_feature_report(0xFF, n)
+                v = parse_nari(r)
+                BS_TRACE.append(f'nari {n} -> {bytes(r[:16]).hex() if r else "nothing"}')
+                if v is not None:
+                    return v
+        except OSError:
+            BS_TRACE.append(f'nari {n} -> {sys.exc_info()[1]!r}')
+    return None
+
+
+def read_nari():
+    out = []
+    for d in hid.enumerate(RAZER):
+        if d['product_id'] not in NARI or d['usage_page'] != 0xFF00:
+            continue
+        h = hid.device()
+        try:
+            h.open_path(d['path'])
+            b = nari_battery(h)
+        except OSError:
+            LOG.append(traceback.format_exc())
+            b = None
+        finally:
+            h.close()
+        ok = isinstance(b, tuple)                    # pas de réponse reconnue : affiché « batterie non lisible », pas « déconnecté »
+        out.append(dev(f'razer:{d["product_id"]:04x}', 'headset', NARI[d['product_id']], '@24ghz', b[0] if ok else None,
+                       b[1] if ok else False, on=b != vendors.OFF, usb=(RAZER, d['product_id'])))
+    return out
+
 # ---------------------------------------------------------------- Xbox (XInput)
 class XINPUT_BATTERY_INFORMATION(ctypes.Structure):
     _fields_ = [('BatteryType', ctypes.c_ubyte), ('BatteryLevel', ctypes.c_ubyte)]
@@ -1201,8 +1298,8 @@ def read_vendors():
 
 
 # ---------------------------------------------------------------- tout
-SOURCES = [read_playstation, read_switch, read_hyperx, read_headsetcontrol, read_corsair, read_steelseries, read_blackshark, read_xbox, read_logitech, read_razer, read_vendors, read_bluetooth]
-EVERY = {read_bluetooth: 30, read_headsetcontrol: 5, read_corsair: 5, read_steelseries: 5, read_blackshark: 5, read_vendors: 5}   # Windows met la valeur Bluetooth à jour lentement ; HeadsetControl = un processus
+SOURCES = [read_playstation, read_switch, read_hyperx, read_headsetcontrol, read_corsair, read_steelseries, read_blackshark, read_nari, read_xbox, read_logitech, read_razer, read_vendors, read_bluetooth]
+EVERY = {read_bluetooth: 30, read_headsetcontrol: 5, read_corsair: 5, read_steelseries: 5, read_blackshark: 5, read_nari: 5, read_vendors: 5}   # Windows met la valeur Bluetooth à jour lentement ; HeadsetControl = un processus
 _slow = {}
 _jobs, _dead = {}, set()   # lectures en cours (fils), sources abandonnées car bloquées
 WAIT_S, STUCK_S = 4, 20    # attente max d'un tour de scan ; au-delà de STUCK_S une lecture est jugée bloquée
@@ -1260,7 +1357,7 @@ def scan():
     _watch([read_generic])
     out += _slow.get(read_generic, (0, []))[1]
     try:
-        out += unknown_headsets(hid.enumerate(), {d['usb'] for d in out if d.get('usb')},
+        out += unknown_headsets(hid.enumerate(), {d['usb'] for d in out if d.get('usb')}, audio=audio_names(), brands=
                                 {d['usb'][0] for d in out if d.get('usb') and d['type'] == 'headset' and d['pct'] is not None})
     except Exception:
         LOG.append(traceback.format_exc())
@@ -1293,8 +1390,9 @@ def hid_summary():
         if k in seen:
             continue
         seen.add(k)
+        audio = audio_names().get(k[:2])             # nom Windows de la partie audio : identifie les casques au nom HID générique
         lines.append(f"{d['vendor_id']:04x}:{d['product_id']:04x}  if{d['interface_number']}  page {d['usage_page']:04x}  "
-                     f"{d['manufacturer_string'] or ''} {d['product_string'] or ''}".rstrip())
+                     f"{d['manufacturer_string'] or ''} {d['product_string'] or ''}".rstrip() + (f'  (audio: {audio})' if audio else ''))
     return lines
 
 
@@ -1533,6 +1631,18 @@ def self_test():
     assert [d['name'] for d in unknown_headsets(fake, set(), {0x1038})] == ['Cloud Alpha Wireless']   # SteelSeries déjà lu : pas de doublon
     u = unknown_headsets(fake, {(0x2222, 2)})
     assert [d['name'] for d in u] == ['Arctis 7 Wireless'] and u[0]['pct'] is None
+    # nom HID générique (« Razer Hid Interface ») : le nom audio de Windows suffit ; un micro USB reste ignoré
+    nari = [dict(vendor_id=RAZER, product_id=0x051A, product_string='Razer Hid Interface'),
+            dict(vendor_id=0x145F, product_id=0x0254, product_string='Trust GXT 232 Microphone')]
+    audio = {(RAZER, 0x051A): 'Razer Nari Ultimate', (0x145F, 0x0254): 'Trust GXT 232 Microphone'}
+    assert [(d['name'], d['pct'], d['on']) for d in unknown_headsets(nari, set(), audio=audio)] == [('Razer Nari Ultimate', None, True)]
+    assert unknown_headsets(nari, set()) == []
+    names = audio_names()
+    assert isinstance(names, dict) and all(isinstance(v, str) for v in names.values())
+    # Nari Ultimate : trame réelle (3552 mV, 30 %, sur batterie), cache vide = éteint, autre trame = pas la réponse
+    frame = bytes.fromhex('ff0f05fe12041f0805030502' + '0de01e') + bytes(49)
+    assert parse_nari(frame) == (30, False) and parse_nari(frame[:9] + b'\x05' + frame[10:]) == (30, True)
+    assert parse_nari(frame[:14] + bytes(50)) == vendors.OFF and parse_nari(bytes.fromhex('ff0100fe12041f0805') + bytes(55)) == vendors.OFF and parse_nari(b'\x02' + frame[1:]) is None
     assert isinstance(scan(), list)                        # aucune source ne fait planter le scan
     print('devices ok')
 
