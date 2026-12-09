@@ -498,6 +498,52 @@ def read_generic(known):
             h.close()
     return out
 
+
+# ---------------------------------------------------------------- souris SteelSeries sans fil (commandes de rivalcfg)
+STEELSERIES = 0x1038
+SS_RIVAL = {0x1830: 3, 0x1872: 3, 0x1726: 0, 0x172B: 0}      # Rival 3 Wireless (+ Gen 2), Rival 650 (sans fil, filaire) : pid -> interface
+SS_AEROX_WIRED = {0x183A, 0x187A, 0x1854, 0x185E, 0x1862, 0x185A, 0x1876, 0x1842, 0x184A}   # Aerox 3/5/9, Prime (+ Mini) en câble
+SS_AEROX_WIRELESS = {0x1838, 0x1878, 0x1852, 0x185C, 0x1860, 0x1858, 0x1874, 0x1840, 0x1848}  # les mêmes en 2,4 GHz
+
+
+def parse_ss(data, aerox):
+    """(pct, en charge) d'une réponse batterie SteelSeries ; None si hors bornes (souris éteinte, réponse parasite)."""
+    if aerox:          # [commande, niveau] : niveau = (x - 1) * 5, bit 7 = en charge
+        if len(data) < 2:
+            return None
+        pct, chg = ((data[1] & 0x7F) - 1) * 5, bool(data[1] & 0x80)
+    else:              # [niveau %, ?, en charge]
+        if len(data) < 3:
+            return None
+        pct, chg = data[0], bool(data[2])
+    return (pct, chg) if 0 <= pct <= 100 else None
+
+
+def read_steelseries():
+    out, done = [], set()
+    for d in hid.enumerate(STEELSERIES):
+        pid = d['product_id']
+        aerox = pid in SS_AEROX_WIRED or pid in SS_AEROX_WIRELESS
+        if pid in done or not (aerox or pid in SS_RIVAL) or d['interface_number'] != (3 if aerox else SS_RIVAL[pid]):
+            continue
+        done.add(pid)
+        cmd = [0xD2] if pid in SS_AEROX_WIRELESS else [0x92] if aerox else [0xAA, 0x01]
+        h = hid.device()
+        try:
+            h.open_path(d['path'])
+            h.write(bytes([0x00] + cmd))                 # rapport de sortie, report id 0
+            b = parse_ss(h.read(64, 200), aerox)
+        except OSError:
+            LOG.append(traceback.format_exc())
+            b = None
+        finally:
+            h.close()
+        if b:
+            name = re.sub(r'\s*\(.*?\)', '', (d['product_string'] or 'SteelSeries').strip())
+            wired = pid in SS_AEROX_WIRED or pid == 0x172B
+            out.append(dev(f'ss:{name.lower()}', 'mouse', name, 'USB' if wired else '@wireless', b[0], b[1], usb=(STEELSERIES, pid)))
+    return out
+
 # ---------------------------------------------------------------- Xbox (XInput)
 class XINPUT_BATTERY_INFORMATION(ctypes.Structure):
     _fields_ = [('BatteryType', ctypes.c_ubyte), ('BatteryLevel', ctypes.c_ubyte)]
@@ -681,8 +727,8 @@ def _feature(h, idx, fid):
 
 
 def _logi_identify(h, idx):
-    feats = {f: _feature(h, idx, f) for f in (0x0005, 0x1004, 0x1000, 0x1001)}
-    if not any(feats[f] for f in (0x1004, 0x1000, 0x1001)):
+    feats = {f: _feature(h, idx, f) for f in (0x0005, 0x1004, 0x1000, 0x1001, 0x1F20)}
+    if not any(feats[f] for f in (0x1004, 0x1000, 0x1001, 0x1F20)):
         return None
     name, kind = '@logi_device', 'other'
     if feats[0x0005]:
@@ -700,22 +746,38 @@ def _logi_identify(h, idx):
     return name, kind, feats
 
 
-def parse_logi_battery(feats, reply_1004=None, reply_1000=None, reply_1001=None):
+LIPO_CURVE = [(4186, 100), (4067, 90), (3989, 80), (3922, 70), (3859, 60), (3811, 50), (3778, 40), (3751, 30),
+              (3717, 20), (3671, 10), (3646, 5), (3579, 2), (3500, 0)]   # tension (mV) -> %, courbe de Solaar
+
+
+def volt_pct(mv):
+    if mv >= LIPO_CURVE[0][0]:
+        return 100
+    for (vh, ph), (vl, pl) in zip(LIPO_CURVE, LIPO_CURVE[1:]):
+        if vl <= mv <= vh:
+            return round(pl + (ph - pl) * (mv - vl) / (vh - vl))
+    return 0
+
+
+def parse_logi_battery(feats, reply_1004=None, reply_1000=None, reply_1001=None, reply_1f20=None):
     """Réponses des fonctions batterie -> (pct, en_charge) ou None."""
     if reply_1004:      # UNIFIED_BATTERY.get_status : [%, niveau, état charge, alim externe]
         return reply_1004[0], reply_1004[2] in (1, 2, 3)
     if reply_1000:      # BATTERY_STATUS : [%, prochain niveau, état]
         return reply_1000[0], reply_1000[2] in (1, 2, 3, 4)
     if reply_1001:      # BATTERY_VOLTAGE : tension mV (gros-boutiste) ; LiPo ~3,5 V vide -> 4,1 V plein
-        mv = (reply_1001[0] << 8) | reply_1001[1]
-        return round(min(max((mv - 3500) / 6, 0), 100)), bool(reply_1001[2] & 0x80)
+        return volt_pct((reply_1001[0] << 8) | reply_1001[1]), bool(reply_1001[2] & 0x80)
+    if reply_1f20:      # ADC_MEASUREMENT (casques) : tension mV + drapeaux ; bit 0 = casque actif, bit 1 = en charge
+        if not reply_1f20[2] & 0x01:
+            return None
+        return volt_pct((reply_1f20[0] << 8) | reply_1f20[1]), bool(reply_1f20[2] & 0x02)
     return None
 
 
 def read_logitech():
     out = []
     for d in hid.enumerate(LOGI):
-        if d['usage_page'] != 0xFF00 or d['usage'] != 0x0002:   # interface HID++ longue
+        if (d['usage_page'], d['usage']) not in ((0xFF00, 0x0002), (0xFF43, 0x0202)):   # HID++ longue : récepteurs, dongles casques
             continue
         h = hid.device()
         try:
@@ -731,7 +793,8 @@ def read_logitech():
                 b = parse_logi_battery(f,
                                        _hidpp(h, idx, f[0x1004], 1) if f[0x1004] else None,
                                        _hidpp(h, idx, f[0x1000], 0) if f[0x1000] and not f[0x1004] else None,
-                                       _hidpp(h, idx, f[0x1001], 0) if f[0x1001] and not (f[0x1004] or f[0x1000]) else None)
+                                       _hidpp(h, idx, f[0x1001], 0) if f[0x1001] and not (f[0x1004] or f[0x1000]) else None,
+                                       _hidpp(h, idx, f[0x1F20], 0) if f[0x1F20] and not (f[0x1004] or f[0x1000] or f[0x1001]) else None)
                 if b:
                     out.append(dev(f'logi:{name}:{idx}', kind, name, '@wireless', b[0], b[1], usb=(LOGI, d['product_id'])))
         except OSError:
@@ -804,8 +867,8 @@ def read_razer():
 
 
 # ---------------------------------------------------------------- tout
-SOURCES = [read_playstation, read_switch, read_hyperx, read_headsetcontrol, read_corsair, read_xbox, read_logitech, read_razer, read_bluetooth]
-EVERY = {read_bluetooth: 30, read_headsetcontrol: 5, read_corsair: 5}   # Windows met la valeur Bluetooth à jour lentement ; HeadsetControl = un processus
+SOURCES = [read_playstation, read_switch, read_hyperx, read_headsetcontrol, read_corsair, read_steelseries, read_xbox, read_logitech, read_razer, read_bluetooth]
+EVERY = {read_bluetooth: 30, read_headsetcontrol: 5, read_corsair: 5, read_steelseries: 5}   # Windows met la valeur Bluetooth à jour lentement ; HeadsetControl = un processus
 _slow = {}
 
 
@@ -836,7 +899,7 @@ def scan():
         LOG.append(traceback.format_exc())
     del LOG[:-20]
     hc_usb = {d['usb'] for d in out if d['k'].startswith('hc:')}   # casque Corsair déjà lu par HeadsetControl : pas de doublon
-    out = [d for d in out if not (d['k'].startswith('corsair:') and d['usb'] in hc_usb)]
+    out = [d for d in out if not (d['k'].startswith(('corsair:', 'logi:')) and d.get('usb') in hc_usb)]   # Logitech G : idem
     if any(d['type'] == 'xbox' for d in out):            # manette Xbox vue en XInput : pas de doublon Bluetooth
         out = [d for d in out if not (d['k'].startswith('bt:') and d['type'] == 'xbox')]
     return out
@@ -875,7 +938,10 @@ def self_test():
     assert parse_ds4(b) == (75, False, 'Bluetooth')
     assert parse_logi_battery({}, reply_1004=bytes([64, 4, 1, 1])) == (64, True)
     assert parse_logi_battery({}, reply_1000=bytes([30, 20, 0])) == (30, False)
-    assert parse_logi_battery({}, reply_1001=bytes([0x0F, 0xA0, 0x00])) == (83, False)   # 4000 mV
+    assert parse_logi_battery({}, reply_1001=bytes([0x0F, 0xA0, 0x00])) == (81, False)   # 4000 mV
+    assert parse_logi_battery({}, reply_1f20=bytes([0x0F, 0x1F, 0x03])) == (62, True)    # 3871 mV, actif, en charge
+    assert parse_logi_battery({}, reply_1f20=bytes([0x0F, 0x1F, 0x00])) is None          # casque inactif
+    assert volt_pct(4300) == 100 and volt_pct(3400) == 0 and volt_pct(3811) == 50
     assert bt_type('WH-1000XM4 Hands-Free', None) == 'headset'
     assert bt_type('MX Master 3', None) == 'mouse'
     assert bt_type('Pro Controller', None) == 'switch'
@@ -927,6 +993,11 @@ def self_test():
     assert battery_value([0, 150], battery_fields(desc)[0]) is None                # hors bornes
     assert battery_fields(bytes([0x05, 0x01, 0x09, 0x02, 0xA1, 0x01, 0x75, 0x08, 0x95, 0x03, 0x81, 0x06, 0xC0])) == []   # souris sans batterie
     assert isinstance(read_generic(set()), list)
+    # SteelSeries
+    assert parse_ss([0xD2, 0x80 | 15], True) == (70, True) and parse_ss([0x92, 21], True) == (100, False)
+    assert parse_ss([0xD2, 0], True) is None and parse_ss([], True) is None          # souris éteinte
+    assert parse_ss([55, 0, 1], False) == (55, True) and parse_ss([200, 0, 0], False) is None
+    assert isinstance(read_steelseries(), list)
     # Switch
     assert parse_switch([0x30, 0, 0x91]) == (100, True)    # 8 plein + en charge
     assert parse_switch([0x21, 0, 0x40]) == (40, False)

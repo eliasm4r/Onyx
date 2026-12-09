@@ -243,8 +243,8 @@ const MODELS = {
   ps4: {url:'models/ds4.glb', size:2.65, tilt:-1.1,
     // les textures de la coque (MAT_1 dessus, MAT_2 dessous) et des gâchettes (MAT_6) rendent comme du verre : plastique uni à la place
     prep: g => meshes(g, m => { m.metalness = 0; m.metalnessMap = null; m.envMapIntensity = .45; m.emissiveIntensity = Math.min(m.emissiveIntensity, .6);   // MAT_2 : x10 dans le fichier
-      if (['MAT_1', 'MAT_2', 'MAT_6'].includes(m.name)){ m.map = m.roughnessMap = m.metalnessMap = null; plastic(m, 0x141417, .45); m.needsUpdate = true; } }),
-    paint: (g, c) => meshes(g, m => { if (m.name === 'MAT_1' || m.name === 'MAT_2') m.color.set(c || 0x141417); })},
+      if (['MAT_1', 'MAT_2', 'MAT_6'].includes(m.name)){ m.map = m.roughnessMap = m.metalnessMap = null; plastic(m, m.name === 'MAT_6' ? 0x141417 : 0xe9e9ec, .45); m.needsUpdate = true; } }),
+    paint: (g, c) => meshes(g, m => { if (m.name === 'MAT_1' || m.name === 'MAT_2') m.color.set(c || 0xe9e9ec); })},   // blanc par défaut
   xbox: {url:'models/xbox.glb', size:2.65, tilt:0,
     paint: (g, c) => meshes(g, m => plastic(m, c || 0x1a1a1e))},
   headset: {url:'models/headset.glb', size:2.2, tilt:0,
@@ -272,7 +272,7 @@ const MODELS = {
 const SWATCHES = {
   ps5: [['Midnight Black', null, '#1b1b1f'], ['@c_white', '#ffffff', '#ececef'], ['Cosmic Red', '#a3162c'], ['Starlight Blue', '#3d6fd4'],
         ['Nova Pink', '#ecb5c8'], ['Galactic Purple', '#51309a']],
-  ps4: [['Jet Black', null, '#1b1b1f'], ['Glacier White', '#e9e9ec'], ['Magma Red', '#b11423'], ['Wave Blue', '#1d58c4'],
+  ps4: [['Glacier White', null, '#e9e9ec'], ['Jet Black', '#141417', '#1b1b1f'], ['Magma Red', '#b11423'], ['Wave Blue', '#1d58c4'],
         ['Electric Purple', '#5a2ca0'], ['Gold', '#b39858']],
   xbox: [['Carbon Black', null, '#1b1b1f'], ['Robot White', '#ececee'], ['Pulse Red', '#c3122b'], ['Shock Blue', '#2e78d6'],
          ['Deep Pink', '#d6457d'], ['Electric Volt', '#c6dc1e']],

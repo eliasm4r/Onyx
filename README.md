@@ -118,7 +118,8 @@ settings, then quits; delete `Onyx.exe` afterwards.
 | Corsair wireless headsets, mice, keyboards (HS80, Virtuoso, Dark Core…) | Slipstream / 2.4 GHz receiver | exact | yes |
 | Any USB or wireless device that reports its battery the standard HID way | USB, 2.4 GHz | exact | no |
 | Other wireless headsets | 2.4 GHz dongle | shown by name, battery not readable | — |
-| Logitech wireless mice and keyboards | Lightspeed / Unifying receiver (HID++ 2.0) | exact | yes |
+| Logitech wireless mice, keyboards and G headsets (G733, G435…) | Lightspeed / Unifying receiver (HID++ 2.0) | exact (headsets: from the battery voltage) | yes |
+| SteelSeries Aerox 3 / 5 / 9 Wireless, Prime Wireless, Prime Mini Wireless, Rival 3 Wireless, Rival 650 | 2.4 GHz, USB | 5 % steps (Aerox, Prime), exact (Rival) | yes |
 | Razer wireless mice, keyboards, headsets | HyperSpeed dongle | exact | yes |
 | Bluetooth headsets, earbuds, mice, keyboards | battery reported by Windows | exact | no |
 
@@ -191,7 +192,8 @@ python -m PyInstaller Onyx.spec   # build dist\Onyx.exe
 - [three.js](https://threejs.org) (MIT) for the 3D view; [pywebview](https://pywebview.flowrl.com) and
   [pystray](https://github.com/moses-palmer/pystray) for the panel and the icon; [hidapi](https://github.com/libusb/hidapi) to talk to the devices.
 - [HeadsetControl](https://github.com/Sapd/HeadsetControl) (GPL-3.0), bundled in `bin/` to read and set many gaming headsets.
-- Report layouts of the PlayStation controllers from the Linux `hid-playstation` driver.
+- Report layouts of the PlayStation controllers from the Linux `hid-playstation` driver; SteelSeries mouse commands from
+  [rivalcfg](https://github.com/flozz/rivalcfg); Logitech HID++ battery decoding and voltage curve from [Solaar](https://github.com/pwr-Solaar/Solaar).
 - [Inter](https://rsms.me/inter/) font (OFL).
 
 ## Legal
