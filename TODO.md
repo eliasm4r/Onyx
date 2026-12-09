@@ -59,3 +59,12 @@
 - Ouvrir le vrai panneau (pywebview) : boutons engrenage / curseurs, pages, menu clic droit
 - Lumière / LEDs / vibrations sur une vraie DualSense ; « Éteindre la manette » en Bluetooth
 - Mise à jour de bout en bout (à la prochaine release, depuis une 0.2.1)
+
+## 5. Version 0.3.0
+- [ ] Préférences → « Pourcentage dans la barre des tâches », deux modes :
+  - **Une icône** : un seul appareil choisi, son pourcentage remplace l'icône Onyx (clic = panneau comme aujourd'hui)
+  - **Plusieurs icônes** : plusieurs appareils, une icône chacun ; cliquer dessus ne fait rien
+- [ ] Bug : le panneau ouvert depuis une icône de pourcentage ne se ferme pas en cliquant ailleurs (il n'a jamais le focus)
+- [ ] Manette Bluetooth éteinte toute seule après X minutes sans être touchée (réglage, désactivé par défaut)
+- [ ] « Quoi de neuf » : après une mise à jour automatique, le panneau montre une fois ce qui a changé, dans la langue choisie
+- [ ] Installation par winget et Scoop (manifeste winget soumis à Microsoft, bucket Scoop dans le dépôt), comme geng-fi
