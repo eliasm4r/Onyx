@@ -423,9 +423,14 @@ def install_update():
             os.remove(exe + '.old')
         os.replace(exe, exe + '.old')                # Windows laisse renommer un .exe en cours d'exécution
         os.replace(exe + '.new', exe)
-    except OSError:
+    except Exception:                                # réseau, antivirus, dossier protégé… : téléchargement à la main
         D.LOG.append(f'update failed: {sys.exc_info()[1]!r}')
+        try:
+            os.remove(exe + '.new')
+        except OSError:
+            pass
         icon.notify(T('n_update_fail'), APP)
+        os.startfile(update['page'])
         return False
     ctypes.windll.kernel32.CloseHandle(MUTEX)       # le nouveau ne doit pas se croire déjà lancé
     # nouveau processus indépendant : sinon il réutilise le dossier _MEI de l'ancien, que l'ancien ne peut plus supprimer
