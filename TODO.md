@@ -34,6 +34,9 @@
 - [x] Deux manettes du même type : clé = adresse MAC (les couleurs ne s'inversent plus)
 
 ## 4. Fonctionnalités
+- [x] Raccourci « Onyx » sur le bureau créé au premier lancement (pas recréé si supprimé, suit l'exe s'il est déplacé, retiré à la désinstallation)
+- [x] Quitter ferme toujours le processus (sortie forcée après 3 s si une lecture d'appareil bloque)
+- [x] Panneau toujours sur l'écran principal
 - [x] Autonomie restante réelle (vitesse de décharge observée, retenue pour la fois suivante)
 - [x] Temps de charge restant (« pleine dans 40 min »)
 - [x] Page Préférences (bouton engrenage + clic droit → Préférences) : démarrage Windows, langue, 4 notifications, seuils, mode jeu, point rouge, animation 3D, lumière selon la batterie, mises à jour, appareils déconnectés

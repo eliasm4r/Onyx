@@ -211,6 +211,38 @@ def installed():
         return False
 
 
+SHORTCUT_PS = r"""$s = New-Object -ComObject WScript.Shell
+$p = Join-Path $s.SpecialFolders('Desktop') 'Onyx.lnk'
+if ($env:ONYX_LNK -eq 'remove') { Remove-Item -LiteralPath $p -ErrorAction SilentlyContinue; exit }
+if ($env:ONYX_LNK -eq 'refresh' -and -not (Test-Path -LiteralPath $p)) { exit }
+$l = $s.CreateShortcut($p)
+$l.TargetPath = $env:ONYX_EXE; $l.WorkingDirectory = Split-Path $env:ONYX_EXE; $l.IconLocation = "$env:ONYX_EXE,0"
+$l.Description = 'Onyx'
+$l.Save()"""
+
+
+def desktop_shortcut(mode):
+    """Raccourci « Onyx » sur le bureau (bureau OneDrive compris) : create, refresh (s'il existe encore) ou remove."""
+    if not getattr(sys, 'frozen', False):
+        return
+    subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command', SHORTCUT_PS], creationflags=NO_WINDOW,
+                   env=dict(os.environ, ONYX_LNK=mode, ONYX_EXE=sys.executable), capture_output=True, timeout=30)
+
+
+def shortcut_setup():
+    """Créé une seule fois : si l'utilisateur le supprime, il ne revient pas ; sinon il suit l'exe s'il est déplacé."""
+    try:
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, APP_KEY) as k:
+            try:
+                winreg.QueryValueEx(k, 'Shortcut')
+                desktop_shortcut('refresh')
+            except FileNotFoundError:
+                desktop_shortcut('create')
+                winreg.SetValueEx(k, 'Shortcut', 0, winreg.REG_DWORD, 1)
+    except (OSError, subprocess.SubprocessError):
+        D.LOG.append(f'shortcut: {sys.exc_info()[1]!r}')
+
+
 def first_run_setup():
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:   # ancien nom de l'appli
         try:
@@ -223,6 +255,7 @@ def first_run_setup():
         os.remove(sys.executable + '.old')           # reste de la dernière mise à jour
     except OSError:
         pass
+    threading.Thread(target=shortcut_setup, daemon=True).start()
 
 
 def promote_icon():
@@ -289,6 +322,10 @@ def uninstall():
         return
     if not IS_DEMO:
         set_autostart(False)
+        try:
+            desktop_shortcut('remove')
+        except (OSError, subprocess.SubprocessError):
+            pass
         try:
             winreg.DeleteKey(winreg.HKEY_CURRENT_USER, APP_KEY)
         except OSError:
@@ -697,8 +734,13 @@ def poll_loop():
 def quit_app():
     stopping.set()
     refresh.set()                                    # réveille la boucle tout de suite
-    icon.stop()
-    window.destroy()
+    # filet : une lecture d'appareil bloquée ou WebView2 lent ne doit jamais garder Onyx (et son verrou) en vie
+    threading.Timer(3, os._exit, (0,)).start()
+    try:
+        icon.stop()
+        window.destroy()
+    except Exception:
+        os._exit(0)
 
 
 def build_menu():
@@ -736,6 +778,7 @@ def main():
                                    background_color='#F4F4F7' if light_theme() else '#1F1F22')   # pas d'éclair sombre en thème clair
     window.events.loaded += panel.on_loaded
     webview.start(poll_loop, http_server=True)
+    os._exit(0)                                      # fenêtre fermée : on ne laisse aucun fil traîner
 
 
 def self_test():
