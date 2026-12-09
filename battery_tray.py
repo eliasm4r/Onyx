@@ -366,8 +366,7 @@ def check_update():
     url = next((a['browser_download_url'] for a in rel.get('assets', []) if a.get('name', '').lower() == 'onyx.exe'), None)
     update.update(v=v, url=url, page=rel.get('html_url') or f'https://github.com/{REPO}/releases/latest')
     icon.update_menu()
-    panel.push_state()
-    icon.notify(T('n_update', v=v), APP)
+    panel.push_state()                           # pas de notification Windows : l'écran du panneau et le menu suffisent
 
 
 def install_update():
