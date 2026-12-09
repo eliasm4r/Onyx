@@ -12,7 +12,7 @@
     fr: {nodemo: 'Pas dans la démo : le vrai demande d\'abord, puis retire ses réglages et son raccourci.'},
   }[PAGE] || {};
   const PREFS = {notify_low: true, notify_critical: true, notify_full: true, notify_connect: true, low: 20, critical: 10,
-                 game_mode: true, red_dot: true, spin: true, theme: 'dark', light_battery: false, auto_update: true, auto_install: true, show_off: true};
+                 game_mode: true, red_dot: true, spin: true, theme: 'dark', light_battery: false, auto_update: true, auto_install: true, show_off: true, off_open: false};
   // appareils inventés ; hours = autonomie annoncée, sert à « x h restantes »
   const devs = [
     {k: 'ps5:demo', type: 'ps5', name: '@dualsense', link: 'USB', pct: 72, chg: false, on: true, hours: 7, calib: true},
@@ -59,6 +59,7 @@
     rename(k, n) { n = (n || '').trim().slice(0, 40); if (n) st.names[k] = n; else delete st.names[k]; push(); },
     hide_device(k, n) { st.hidden[k] = n; pushState(); push(); },
     unhide(k) { delete st.hidden[k]; pushState(); push(); },
+    set_order(keys) { devs.sort((a, b) => (keys.indexOf(a.k) + 1 || 99) - (keys.indexOf(b.k) + 1 || 99)); push(); },
     forget(k) { delete st.colors[k]; delete st.names[k]; delete st.lights[k]; push(); },
     pad(k, what, v) { (st.lights[k] = st.lights[k] || {})[what] = v; push(); },
     vibrate() { return true; },

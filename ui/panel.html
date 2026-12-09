@@ -62,6 +62,19 @@ html,body{background:var(--bg);color:var(--text);overflow:hidden;user-select:non
 .row.low .val{color:var(--low)}
 .row.low .batt i{background:var(--low)}
 .row.off{opacity:.42}
+.row.drag{background:rgba(var(--fg),.09);box-shadow:0 4px 14px rgba(0,0,0,.25);z-index:1;opacity:1}
+body.dragging,body.dragging .row{cursor:grabbing}
+.fold{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:2px;padding:8px 10px;border:0;border-radius:8px;
+  background:none;color:var(--muted);font:inherit;font-size:12px;cursor:pointer;text-align:left}
+.fold:hover{background:rgba(var(--fg),.035)}
+.fold svg{width:14px;height:14px;transition:transform .15s}.fold.open svg{transform:rotate(90deg)}
+.fold:focus-visible{outline:2px solid var(--text);outline-offset:-2px}
+.ctx{display:none;position:fixed;z-index:50;min-width:150px;padding:4px;border-radius:8px;background:var(--card);border:1px solid var(--line);
+  box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.ctx.show{display:block}
+.ctx button{display:block;width:100%;padding:7px 10px;border:0;border-radius:6px;background:none;color:var(--text);font:inherit;font-size:12.5px;text-align:left;cursor:pointer}
+.ctx button:hover,.ctx button:focus-visible{background:rgba(var(--fg),.07);outline:none}
+.ctx button.danger{color:var(--low)}
 .empty{padding:14px 10px;color:var(--muted)}
 
 /* --- accueil (premier lancement) --- */
@@ -218,6 +231,7 @@ body.updating .ing{display:block}
   <div class="foot"><div class="big" id="heroPct"></div><div class="sw" id="sw" role="group" data-ta="model_color"></div></div>
 </div>
 <div class="list" id="list"><div class="empty" data-t="searching_devices"></div></div>
+<div class="ctx" id="ctx" role="menu"></div>
 <div class="page" id="page">
   <div class="phead"><button class="ib" id="back" data-ta="back"><svg viewBox="0 0 24 24"><use href="#i-back" fill="currentColor"/></svg></button><b id="ptitle"></b></div>
   <div class="pbody" id="pbody"></div>
@@ -381,29 +395,44 @@ window.setState = st => {
   document.querySelectorAll('[data-ta]').forEach(e => { e.title = t(e.dataset.ta); e.setAttribute('aria-label', e.title); });
   $('wlang').innerHTML = Object.entries(st.langs).map(([c, n]) => `<option value="${c}" ${c === st.lang ? 'selected' : ''}>${esc(n)}</option>`).join('');
   $('uBody').textContent = t('u_body', {v: st.update});
-  if (relang){ const d = devs; devs = []; setDevices(d); }   // textes de la liste dans la nouvelle langue
+  if (relang){ listSig = ''; setDevices(devs); }   // textes de la liste dans la nouvelle langue
   if (page === 'prefs') renderPage();
   showUpdate();
 };
 
 // appelé par Python : [{k, type, name, orig, link, pct (null = illisible), chg, on, left, full_in, color, light, pad, cfg…}]
-window.setDevices = list => {
-  if (!list.length){
-    $('list').innerHTML = `<div class="empty">${scanned || welcome() ? t('none') : t('searching_devices')}</div>`;
-  } else if (list.map(d => d.k).join() !== devs.map(d => d.k).join()){
-    $('list').innerHTML = list.map(d => `
+// liste : connectés d'abord, puis les déconnectés repliés en une ligne « 3 appareils déconnectés » (dépliable, retenu)
+let listSig = '';
+const rowHtml = d => `
       <div class="row" data-k="${esc(d.k)}">
         <div class="tile"><svg viewBox="0 0 24 24"><use href="#${icon(d.type)}" fill="currentColor"/></svg></div>
         <div class="meta"><b></b><span></span></div>
         <div class="val"><span></span><span class="batt"><i></i>${bolt}</span></div>
-      </div>`).join('');
-    document.querySelectorAll('.row').forEach(r => r.addEventListener('click', () => select(r.dataset.k)));
+      </div>`;
+function listState(list){
+  const on = list.filter(d => d.on), off = list.filter(d => !d.on);
+  const fold = on.length > 0 && off.length > 0 && !welcome(), open = !fold || !!S.prefs.off_open;
+  return {on, off, fold, open, sig: [on.map(d => d.k), fold, open, open ? off.map(d => d.k) : off.length, S.lang].join('|')};
+}
+window.setDevices = list => {
+  const {on, off, fold, open, sig} = listState(list);
+  if (!list.length){
+    listSig = '';
+    $('list').innerHTML = `<div class="empty">${scanned || welcome() ? t('none') : t('searching_devices')}</div>`;
+  } else if (sig !== listSig){
+    listSig = sig;
+    $('list').innerHTML = on.map(rowHtml).join('') +
+      (fold ? `<button class="fold ${open ? 'open' : ''}" id="fold" aria-expanded="${open}"><span>${t(off.length > 1 ? 'n_off_many' : 'n_off_one', {n: off.length})}</span><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>` : '') +
+      (open ? off.map(rowHtml).join('') : '');
+    document.querySelectorAll('.row').forEach(wireRow);
+    $('fold')?.addEventListener('click', () => { S.prefs.off_open = !open; api()?.set_pref('off_open', !open); setDevices(devs); });
   }
   scanned = true; devs = list;
   const n = list.length;
   $('wsub').textContent = n ? t(n > 1 ? 'n_devices' : 'n_device', {n}) : t('searching');
   for (const d of list){
     const row = [...document.querySelectorAll('.row')].find(r => r.dataset.k === d.k), known = d.on && d.pct != null;
+    if (!row) continue;                              // dans le groupe replié
     row.classList.toggle('low', isLow(d));
     row.classList.toggle('off', !d.on); row.classList.toggle('chg', d.on && d.chg);
     row.querySelector('.meta b').textContent = d.name;
@@ -415,6 +444,54 @@ window.setDevices = list => {
   if (page && page !== 'prefs' && !list.some(d => d.k === page.replace(/^test:/, ''))) closePage();   // appareil oublié / masqué
   refit();
 };
+
+// ligne : clic = choisir, clic droit = menu (réglages, masquer, oublier), glisser = changer l'ordre
+let dragged = false;
+function wireRow(r){
+  r.addEventListener('click', () => { if (!dragged) select(r.dataset.k); });
+  r.addEventListener('contextmenu', e => { e.preventDefault(); if (!welcome()) openCtx(r.dataset.k, e.clientX, e.clientY); });
+  r.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || welcome()) return;
+    const y0 = e.clientY; let moving = false; dragged = false;
+    const move = ev => {
+      if (!moving && Math.abs(ev.clientY - y0) < 6) return;
+      if (!moving){ moving = true; try { r.setPointerCapture(e.pointerId); } catch {} r.classList.add('drag'); document.body.classList.add('dragging'); }
+      // on reste dans son groupe (connectés / déconnectés) : la place suit la souris
+      const group = [...document.querySelectorAll('.row')].filter(x => x !== r && x.classList.contains('off') === r.classList.contains('off'));
+      const next = group.find(x => { const b = x.getBoundingClientRect(); return ev.clientY < b.top + b.height / 2; });
+      if (next) { if (next.previousElementSibling !== r) next.before(r); }
+      else if (group.length && group.at(-1).nextElementSibling !== r) group.at(-1).after(r);
+    };
+    const up = () => {
+      r.removeEventListener('pointermove', move); r.removeEventListener('pointerup', up); r.removeEventListener('pointercancel', up);
+      if (!moving) return;
+      r.classList.remove('drag'); document.body.classList.remove('dragging');
+      dragged = true; setTimeout(() => dragged = false);   // le clic qui suit le lâcher ne compte pas
+      const keys = [...document.querySelectorAll('.row')].map(x => x.dataset.k);
+      const rest = devs.filter(d => !keys.includes(d.k)).map(d => d.k);   // groupe replié : garde sa place
+      const order = [...keys.filter(k => devs.find(d => d.k === k)?.on), ...keys.filter(k => !devs.find(d => d.k === k)?.on), ...rest];
+      devs = order.map(k => devs.find(d => d.k === k)).filter(Boolean);
+      listSig = listState(devs).sig;                  // la liste affichée est déjà dans le bon ordre
+      api()?.set_order(keys);
+    };
+    r.addEventListener('pointermove', move); r.addEventListener('pointerup', up); r.addEventListener('pointercancel', up);
+  });
+}
+function openCtx(k, x, y){
+  const d = devs.find(v => v.k === k), m = $('ctx'); if (!d) return;
+  m.innerHTML = `<button data-a="settings">${t('device_settings')}</button><button data-a="hide">${t('hide')}</button>` +
+                (d.on ? '' : `<button data-a="forget" class="danger">${t('forget')}</button>`);
+  m.onclick = e => { const a = e.target.closest('button')?.dataset.a; closeCtx(); if (!a) return;
+    if (a === 'settings'){ select(k); openPage(k); }
+    else if (a === 'hide') api()?.hide_device(k, d.name);
+    else api()?.forget(k); };
+  m.classList.add('show');
+  m.style.left = Math.min(x, innerWidth - m.offsetWidth - 6) + 'px';
+  m.style.top = Math.min(y, innerHeight - m.offsetHeight - 6) + 'px';
+  m.querySelector('button').focus();
+}
+const closeCtx = () => $('ctx').classList.remove('show');
+addEventListener('pointerdown', e => { if (!e.target.closest('#ctx')) closeCtx(); });
 
 function select(k){
   sel = k; const d = devs.find(x => x.k === k); if (!d) return;
@@ -701,9 +778,9 @@ const loop = () => {
 // boucle 3D arrêtée quand le panneau est masqué : sinon la vue web se réveille 60 fois par seconde pour rien
 window.setVisible = v => { visible = v; later = false;
   if (v && S.news && !welcome() && !updating()){ openPage('news'); api()?.news_seen(); S.news = null; }   // une seule fois après une mise à jour
-  if (v) clock.getDelta(); renderer.setAnimationLoop(v ? loop : null); if (v && !welcome()) resize(); if (!v && page) closePage(); showUpdate(); };
+  if (v) clock.getDelta(); renderer.setAnimationLoop(v ? loop : null); if (v && !welcome()) resize(); if (!v && page) closePage(); if (!v) closeCtx(); showUpdate(); };
 addEventListener('resize', resize);
-addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (document.body.classList.contains('update')){ later = true; showUpdate(); } else if (page) closePage(); else api()?.close(); });
+addEventListener('keydown', e => { if (e.key !== 'Escape') return; if ($('ctx').classList.contains('show')) return closeCtx(); if (document.body.classList.contains('update')){ later = true; showUpdate(); } else if (page) closePage(); else api()?.close(); });
 let focused = false;   // n'envoie la perte de focus que si la fenêtre a déjà eu le focus (clic sur l'icône)
 addEventListener('focus', () => focused = true);
 addEventListener('blur', () => { if (focused) window.pywebview?.api.blur(); });   // Python vérifie le vrai premier plan

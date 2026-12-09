@@ -7,7 +7,7 @@ import pystray, webview
 import devices as D
 from PIL import Image, ImageDraw, ImageFont
 
-VERSION, REPO = '0.3.2', 'eliasm4r/Onyx'
+VERSION, REPO = '0.3.3', 'eliasm4r/Onyx'
 POLL_S, POLL_OPEN_S = 5, 2                           # relecture : panneau fermé / ouvert (lecture HID ~quelques ms)
 LOW = (255, 77, 125)
 WIDTH = 320                                          # largeur du panneau en px CSS
@@ -25,7 +25,7 @@ u32.MonitorFromPoint.argtypes, u32.MonitorFromPoint.restype = [wintypes.POINT, w
 # ---------------------------------------------------------------- réglages et langue
 PREFS = dict(notify_low=True, notify_critical=True, notify_full=True, notify_connect=True, low=20, critical=10,
              game_mode=True, red_dot=True, spin=True, theme='system', light_battery=False, auto_update=True, auto_install=True, show_off=True,
-             tray_mode='off', tray_dev='', auto_off=0)   # tray_mode : off, one (le % remplace le logo), many (une icône par appareil)
+             tray_mode='off', tray_dev='', auto_off=0, off_open=False)   # off_open : groupe « déconnectés » déplié   # tray_mode : off, one (le % remplace le logo), many (une icône par appareil)
 I18N = json.load(open(os.path.join(HERE, 'ui', 'i18n.json'), encoding='utf-8'))
 LANGS = {0x0C: 'fr', 0x09: 'en', 0x0A: 'es', 0x07: 'de', 0x10: 'it', 0x16: 'pt'}   # langue principale Windows -> code
 settings = {}
@@ -130,7 +130,13 @@ def devices():
                  calib=on and (D.calib_ok(d['k']) or IS_DEMO and d['type'] in ('ps5', 'ps4')))   # câble USB branché maintenant
         x['light'] = light_of(x)
         out.append(x)
-    return out
+    return in_order(out)
+
+
+def in_order(devs):
+    """Ordre choisi par glisser-déposer ; les appareils jamais rangés suivent, dans l'ordre où ils sont apparus."""
+    idx = {k: i for i, k in enumerate(settings['order'])}
+    return sorted(devs, key=lambda d: idx.get(d['k'], len(idx)))
 
 
 def make_icon(devs, low=20):
@@ -298,7 +304,7 @@ def log_tail(n=15):
         return open(LOGFILE, encoding='utf-8', errors='replace').read().splitlines()[-n:]
     except OSError:
         return []
-DEFAULTS = lambda: dict(colors={}, names={}, hidden={}, lights={}, rates={}, tray={}, prefs={}, lang=None)
+DEFAULTS = lambda: dict(colors={}, names={}, hidden={}, lights={}, rates={}, tray={}, prefs={}, lang=None, order=[])
 
 
 def launch_cmd():
@@ -894,8 +900,18 @@ class Panel:
         self.push_state()
         refresh.set()
 
+    def set_order(self, keys):
+        """Nouvel ordre de la liste (glisser-déposer) ; les clés absentes (groupe replié) gardent leur rang relatif."""
+        if not isinstance(keys, list) or not all(isinstance(k, str) for k in keys):
+            return
+        settings['order'] = keys + [k for k in settings['order'] if k not in keys]
+        save_settings()
+        refresh.set()
+
     def forget(self, k):
         seen.pop(k, None)
+        if k in settings['order']:
+            settings['order'].remove(k)
         for s in ('colors', 'names', 'lights', 'rates', 'tray'):
             settings[s].pop(k, None)
         save_settings()
@@ -1384,6 +1400,15 @@ def self_test():
     assert alerts(pad(5), dict(fl), dict(p, notify_critical=False), now=t + 205) == []   # notification désactivée
     assert alerts([dict(k='h', name='Casque', on=True, pct=None, chg=False)], fl, p, now=t) == ['Connecté : Casque']
     assert 'Onyx' in report([dict(k='a', type='ps5', orig='Pad', link='USB', pct=5, chg=False, on=True)])
+    # ordre de la liste : choisi d'abord, les autres ensuite dans leur ordre d'apparition
+    settings['order'] = []
+    pnl0 = Panel()
+    pnl0.set_order(['c', 'a'])
+    pnl0.set_order(['a'])                                  # groupe replié : 'c' n'est pas dans la liste envoyée
+    assert settings['order'] == ['a', 'c'] and [d['k'] for d in in_order([dict(k=x) for x in 'xcba'])] == ['a', 'c', 'x', 'b']
+    pnl0.set_order('nope')
+    pnl0.forget('c')
+    assert settings['order'] == ['a']
     # rapport public : identifiants masqués, toujours le même code pour le même appareil
     r = anon(r'ps5:a0ab51c0ffee | AA:BB:CC:DD:EE:FF {0b1c2d3e-0000-1111-2222-333344445555} C:\Users\Elias\x.py 054c:0ce6 0x00007ff812345678')
     assert 'a0ab51c0ffee' not in r and 'AA:BB' not in r and '0b1c2d3e' not in r and 'Elias' not in r, r

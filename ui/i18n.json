@@ -144,7 +144,7 @@
   "tray_none": "Aucun appareil connecté dont la batterie est lisible pour l'instant.",
   "auto_off": "Éteindre une manette Bluetooth inutilisée après",
   "whats_new": "Quoi de neuf",
-  "news": "## Nouveau\n**Beaucoup plus d'appareils** : ASUS ROG, MSI, ZOWIE, VAXEE, Ninjutso, Endgame Gear, NZXT, Cooler Master, Attack Shark, Ajazz, MonsGeek, VXE MAD R, Corsair K65 PLUS…\n**Signaler un problème** (clic droit ou Préférences) ouvre une page GitHub déjà remplie avec le rapport, sans adresse MAC ni numéro de série.\nSi Onyx s'est fermé tout seul, il te le dit au lancement suivant.\n## Corrigé\nLes **réglages** ne peuvent plus se perdre quand plusieurs changements arrivent en même temps.\n**Désinstaller** efface vraiment tout le dossier d'Onyx.\nUn clavier Corsair n'apparaît plus en double (récepteur + câble).",
+  "news": "## Nouveau\nLes **appareils déconnectés** sont regroupés en une ligne en bas de la liste : un clic les affiche.\n**Clic droit** sur un appareil : réglages, masquer ou oublier en un geste.\n**Glisse un appareil** vers le haut ou le bas pour choisir l'ordre de la liste.\n## Corrigé\nL'écran **Tester la manette** ne dépasse plus du haut de l'écran : le panneau tient toujours en entier.",
   "up_title": "Mise à jour d'Onyx",
   "up_versions": "Version {old} → {new}",
   "up_hint": "Onyx s'ouvre tout seul quand c'est fini.",
@@ -154,7 +154,9 @@
   "send_report": "Signaler un problème sur GitHub",
   "m_send_report": "Signaler un problème sur GitHub",
   "n_send_report": "Rapport copié et page GitHub ouverte : relis-la puis clique sur « Create ». Rien n'est envoyé sans toi.",
-  "n_crashed": "Onyx s'est fermé tout seul la dernière fois. Clic droit → « Signaler un problème » pour nous envoyer le rapport."
+  "n_crashed": "Onyx s'est fermé tout seul la dernière fois. Clic droit → « Signaler un problème » pour nous envoyer le rapport.",
+  "n_off_one": "1 appareil déconnecté",
+  "n_off_many": "{n} appareils déconnectés"
  },
  "en": {
   "_name": "English",
@@ -301,7 +303,7 @@
   "tray_none": "No connected device with a readable battery yet.",
   "auto_off": "Turn off an unused Bluetooth controller after",
   "whats_new": "What's new",
-  "news": "## New\n**Many more devices**: ASUS ROG, MSI, ZOWIE, VAXEE, Ninjutso, Endgame Gear, NZXT, Cooler Master, Attack Shark, Ajazz, MonsGeek, VXE MAD R, Corsair K65 PLUS…\n**Report a problem** (right-click or Preferences) opens a GitHub page already filled with the report, without MAC addresses or serial numbers.\nIf Onyx closed by itself, it tells you at the next launch.\n## Fixed\n**Settings** can no longer be lost when several changes happen at once.\n**Uninstall** really removes the whole Onyx folder.\nA Corsair keyboard no longer shows up twice (receiver + cable).",
+  "news": "## New\n**Disconnected devices** are grouped in one line at the bottom of the list: one click shows them.\n**Right-click** a device: settings, hide or forget in one go.\n**Drag a device** up or down to choose the order of the list.\n## Fixed\nThe **Test the controller** screen no longer goes past the top of the screen: the panel always fits.",
   "up_title": "Updating Onyx",
   "up_versions": "Version {old} → {new}",
   "up_hint": "Onyx opens by itself when it's done.",
@@ -311,7 +313,9 @@
   "send_report": "Report a problem on GitHub",
   "m_send_report": "Report a problem on GitHub",
   "n_send_report": "Report copied and GitHub page opened: check it, then click “Create”. Nothing is sent without you.",
-  "n_crashed": "Onyx closed by itself last time. Right-click → “Report a problem” to send us the report."
+  "n_crashed": "Onyx closed by itself last time. Right-click → “Report a problem” to send us the report.",
+  "n_off_one": "1 disconnected device",
+  "n_off_many": "{n} disconnected devices"
  },
  "es": {
   "_name": "Español",
@@ -458,7 +462,7 @@
   "tray_none": "Todavía no hay ningún dispositivo conectado con batería legible.",
   "auto_off": "Apagar un mando Bluetooth sin usar tras",
   "whats_new": "Novedades",
-  "news": "## Nuevo\n**Muchos más dispositivos**: ASUS ROG, MSI, ZOWIE, VAXEE, Ninjutso, Endgame Gear, NZXT, Cooler Master, Attack Shark, Ajazz, MonsGeek, VXE MAD R, Corsair K65 PLUS…\n**Informar de un problema** (clic derecho o Preferencias) abre una página de GitHub ya rellenada con el informe, sin direcciones MAC ni números de serie.\nSi Onyx se cerró solo, te lo dice en el siguiente inicio.\n## Corregido\nLos **ajustes** ya no se pueden perder cuando llegan varios cambios a la vez.\n**Desinstalar** borra de verdad toda la carpeta de Onyx.\nUn teclado Corsair ya no aparece dos veces (receptor + cable).",
+  "news": "## Nuevo\nLos **dispositivos desconectados** se agrupan en una línea al final de la lista: un clic los muestra.\n**Clic derecho** en un dispositivo: ajustes, ocultar u olvidar de una vez.\n**Arrastra un dispositivo** hacia arriba o abajo para elegir el orden de la lista.\n## Corregido\nLa pantalla **Probar el mando** ya no sobresale por arriba: el panel siempre cabe entero.",
   "up_title": "Actualizando Onyx",
   "up_versions": "Versión {old} → {new}",
   "up_hint": "Onyx se abre solo cuando termina.",
@@ -468,7 +472,9 @@
   "send_report": "Informar de un problema en GitHub",
   "m_send_report": "Informar de un problema en GitHub",
   "n_send_report": "Informe copiado y página de GitHub abierta: revísala y pulsa «Create». No se envía nada sin ti.",
-  "n_crashed": "Onyx se cerró solo la última vez. Clic derecho → «Informar de un problema» para enviarnos el informe."
+  "n_crashed": "Onyx se cerró solo la última vez. Clic derecho → «Informar de un problema» para enviarnos el informe.",
+  "n_off_one": "1 dispositivo desconectado",
+  "n_off_many": "{n} dispositivos desconectados"
  },
  "de": {
   "_name": "Deutsch",
@@ -615,7 +621,7 @@
   "tray_none": "Noch kein verbundenes Gerät mit lesbarem Akku.",
   "auto_off": "Unbenutzten Bluetooth-Controller ausschalten nach",
   "whats_new": "Neuigkeiten",
-  "news": "## Neu\n**Viel mehr Geräte**: ASUS ROG, MSI, ZOWIE, VAXEE, Ninjutso, Endgame Gear, NZXT, Cooler Master, Attack Shark, Ajazz, MonsGeek, VXE MAD R, Corsair K65 PLUS…\n**Problem melden** (Rechtsklick oder Einstellungen) öffnet eine bereits ausgefüllte GitHub-Seite mit dem Bericht, ohne MAC-Adressen oder Seriennummern.\nHat sich Onyx von selbst beendet, sagt es dir das beim nächsten Start.\n## Behoben\n**Einstellungen** gehen nicht mehr verloren, wenn mehrere Änderungen gleichzeitig kommen.\n**Deinstallieren** entfernt jetzt wirklich den ganzen Onyx-Ordner.\nEine Corsair-Tastatur erscheint nicht mehr doppelt (Empfänger + Kabel).",
+  "news": "## Neu\n**Getrennte Geräte** werden unten in einer Zeile zusammengefasst: ein Klick zeigt sie an.\n**Rechtsklick** auf ein Gerät: Einstellungen, ausblenden oder vergessen mit einem Klick.\n**Zieh ein Gerät** nach oben oder unten, um die Reihenfolge der Liste festzulegen.\n## Behoben\nDer Bildschirm **Controller testen** ragt nicht mehr über den oberen Rand: das Panel passt immer ganz auf den Bildschirm.",
   "up_title": "Onyx wird aktualisiert",
   "up_versions": "Version {old} → {new}",
   "up_hint": "Onyx öffnet sich danach von selbst.",
@@ -625,7 +631,9 @@
   "send_report": "Problem auf GitHub melden",
   "m_send_report": "Problem auf GitHub melden",
   "n_send_report": "Bericht kopiert und GitHub-Seite geöffnet: prüfe sie und klicke auf „Create“. Ohne dich wird nichts gesendet.",
-  "n_crashed": "Onyx hat sich letztes Mal von selbst beendet. Rechtsklick → „Problem melden“, um uns den Bericht zu schicken."
+  "n_crashed": "Onyx hat sich letztes Mal von selbst beendet. Rechtsklick → „Problem melden“, um uns den Bericht zu schicken.",
+  "n_off_one": "1 getrenntes Gerät",
+  "n_off_many": "{n} getrennte Geräte"
  },
  "it": {
   "_name": "Italiano",
@@ -772,7 +780,7 @@
   "tray_none": "Ancora nessun dispositivo collegato con batteria leggibile.",
   "auto_off": "Spegni un controller Bluetooth inutilizzato dopo",
   "whats_new": "Novità",
-  "news": "## Nuovo\n**Molti più dispositivi**: ASUS ROG, MSI, ZOWIE, VAXEE, Ninjutso, Endgame Gear, NZXT, Cooler Master, Attack Shark, Ajazz, MonsGeek, VXE MAD R, Corsair K65 PLUS…\n**Segnala un problema** (clic destro o Preferenze) apre una pagina GitHub già compilata con il rapporto, senza indirizzi MAC né numeri di serie.\nSe Onyx si è chiuso da solo, te lo dice all'avvio successivo.\n## Corretto\nLe **impostazioni** non si possono più perdere quando arrivano più modifiche insieme.\n**Disinstalla** cancella davvero tutta la cartella di Onyx.\nUna tastiera Corsair non compare più due volte (ricevitore + cavo).",
+  "news": "## Nuovo\nI **dispositivi disconnessi** sono raggruppati in una riga in fondo alla lista: un clic li mostra.\n**Clic destro** su un dispositivo: impostazioni, nascondi o dimentica in un gesto.\n**Trascina un dispositivo** in alto o in basso per scegliere l'ordine della lista.\n## Corretto\nLa schermata **Testa il controller** non esce più dal bordo superiore: il pannello sta sempre tutto sullo schermo.",
   "up_title": "Aggiornamento di Onyx",
   "up_versions": "Versione {old} → {new}",
   "up_hint": "Onyx si apre da solo quando ha finito.",
@@ -782,7 +790,9 @@
   "send_report": "Segnala un problema su GitHub",
   "m_send_report": "Segnala un problema su GitHub",
   "n_send_report": "Rapporto copiato e pagina GitHub aperta: controllala e fai clic su «Create». Niente viene inviato senza di te.",
-  "n_crashed": "L'ultima volta Onyx si è chiuso da solo. Clic destro → «Segnala un problema» per inviarci il rapporto."
+  "n_crashed": "L'ultima volta Onyx si è chiuso da solo. Clic destro → «Segnala un problema» per inviarci il rapporto.",
+  "n_off_one": "1 dispositivo disconnesso",
+  "n_off_many": "{n} dispositivi disconnessi"
  },
  "pt": {
   "_name": "Português",
@@ -929,7 +939,7 @@
   "tray_none": "Ainda nenhum dispositivo ligado com bateria legível.",
   "auto_off": "Desligar um comando Bluetooth sem uso após",
   "whats_new": "Novidades",
-  "news": "## Novo\n**Muitos mais dispositivos**: ASUS ROG, MSI, ZOWIE, VAXEE, Ninjutso, Endgame Gear, NZXT, Cooler Master, Attack Shark, Ajazz, MonsGeek, VXE MAD R, Corsair K65 PLUS…\n**Reportar um problema** (clique direito ou Preferências) abre uma página do GitHub já preenchida com o relatório, sem endereços MAC nem números de série.\nSe o Onyx se fechou sozinho, avisa-te no arranque seguinte.\n## Corrigido\nAs **definições** já não se perdem quando chegam várias alterações ao mesmo tempo.\n**Desinstalar** apaga mesmo toda a pasta do Onyx.\nUm teclado Corsair já não aparece duas vezes (recetor + cabo).",
+  "news": "## Novo\nOs **dispositivos desligados** ficam agrupados numa linha no fim da lista: um clique mostra-os.\n**Clique direito** num dispositivo: definições, ocultar ou esquecer de uma só vez.\n**Arrasta um dispositivo** para cima ou para baixo para escolher a ordem da lista.\n## Corrigido\nO ecrã **Testar o comando** já não passa do topo do ecrã: o painel cabe sempre inteiro.",
   "up_title": "A atualizar o Onyx",
   "up_versions": "Versão {old} → {new}",
   "up_hint": "O Onyx abre-se sozinho quando terminar.",
@@ -939,6 +949,8 @@
   "send_report": "Reportar um problema no GitHub",
   "m_send_report": "Reportar um problema no GitHub",
   "n_send_report": "Relatório copiado e página do GitHub aberta: revê-a e clica em «Create». Nada é enviado sem ti.",
-  "n_crashed": "Da última vez o Onyx fechou-se sozinho. Clique direito → «Reportar um problema» para nos enviares o relatório."
+  "n_crashed": "Da última vez o Onyx fechou-se sozinho. Clique direito → «Reportar um problema» para nos enviares o relatório.",
+  "n_off_one": "1 dispositivo desligado",
+  "n_off_many": "{n} dispositivos desligados"
  }
 }

@@ -109,3 +109,13 @@ Vérifié OK : `--test` passe ; noms d'appareils (chaînes USB, donc non fiables
 - [x] Site : polices Google Fonts (Sora) chargées depuis Google = IP des visiteurs envoyée à Google (RGPD) ; hébergée dans `docs/fonts/` (licence OFL jointe, NOTICE.txt)
 - [x] Rapport de diagnostic : contient les adresses MAC (clés `ps5:<mac>`) et les numéros de série HID. masqués (`anon()` : code court stable par identifiant, nom d'utilisateur Windows aussi). Les noms Bluetooth donnés par l'utilisateur (« AirPods de … ») restent
 - Risques connus, pas de code à changer : exe non signé (SmartScreen) ; la mise à jour vérifie le SHA-256 donné par la même API GitHub, donc elle protège d'un téléchargement abîmé mais pas d'un compte GitHub piraté ; les pré-versions sont installées automatiquement chez tout le monde (`pick_release`), ne publier en pré-version que ce qui est prêt
+
+## 11. Liste d'appareils plus courte et dans son ordre (2026-12-09)
+Constat : sur un portable avec du Bluetooth, les appareils appairés mais éteints (AirPods, souris, casque…) remplissent la liste. Existe déjà mais caché : Préférences → « Appareils déconnectés » (tout ou rien) et Masquer dans la page réglages (bouton curseurs).
+- [x] **Déconnectés repliés** : en bas de la liste, une seule ligne « 3 appareils déconnectés ▸ » qui se déplie au clic (état retenu)  ; l'interrupteur « Appareils déconnectés » des Préférences reste (les cacher complètement)
+- [x] **Masquer en un geste** : clic droit sur une ligne → menu « Masquer / Réglages / Oublier » (plus besoin d'ouvrir la page réglages) ; les masqués restent listés dans Préférences avec « Afficher »
+- [x] **Glisser-déposer pour l'ordre** : on attrape une ligne et on la déplace (pointer events, pas de bibliothèque), ordre retenu dans `settings['order']` ; les nouveaux appareils vont à la fin ; les déconnectés gardent leur place dans le groupe replié
+- [x] Les icônes de pourcentage (mode « plusieurs icônes ») sont créées dans cet ordre ; Windows garde la place de celles déjà affichées
+
+- [x] Panneau jamais plus haut que l'écran (écran « Tester la manette » coupé en haut sur un portable) : fenêtre bornée à la zone de travail, les pages défilent
+- [x] Release 0.3.3
