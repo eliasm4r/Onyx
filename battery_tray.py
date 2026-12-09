@@ -569,7 +569,7 @@ class Panel:
             self.show()
 
     def _place(self):
-        """Coin de l'écran où se trouve la barre des tâches (en bas à droite, en haut, à gauche, sur un 2e écran…)."""
+        """Coin de l'écran principal côté barre des tâches (en bas à droite, en haut, à gauche…)."""
         mi = MONITORINFO(ctypes.sizeof(MONITORINFO))
         u32.GetMonitorInfoW(ctypes.c_void_p(self._mon), ctypes.byref(mi))
         wa, ma = mi.rcWork, mi.rcMonitor
@@ -591,10 +591,8 @@ class Panel:
             return
         first = not self._visible
         self._visible = True
-        if first:   # écran du curseur au moment du clic : celui de la barre des tâches où est l'icône
-            pt = wintypes.POINT()
-            u32.GetCursorPos(ctypes.byref(pt))
-            self._mon = u32.MonitorFromPoint(pt, 2)   # MONITOR_DEFAULTTONEAREST
+        if first:   # toujours l'écran principal (celui qui contient le point 0,0)
+            self._mon = u32.MonitorFromPoint(wintypes.POINT(0, 0), 1)   # MONITOR_DEFAULTTOPRIMARY
         window.show()                                                     # via pywebview, sinon la vue web reste vide
         self._place()
         u32.SetForegroundWindow(self._hwnd)                               # focus : un clic ailleurs le referme
