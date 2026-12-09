@@ -12,7 +12,7 @@
     fr: {nodemo: 'Pas dans la démo : le vrai demande d\'abord, puis retire ses réglages et son raccourci.'},
   }[PAGE] || {};
   const PREFS = {notify_low: true, notify_critical: true, notify_full: true, notify_connect: true, low: 20, critical: 10,
-                 game_mode: true, red_dot: true, spin: true, theme: 'dark', light_battery: false, auto_update: true, show_off: true};
+                 game_mode: true, red_dot: true, spin: true, theme: 'dark', light_battery: false, auto_update: true, auto_install: true, show_off: true};
   // appareils inventés ; hours = autonomie annoncée, sert à « x h restantes »
   const devs = [
     {k: 'ps5:demo', type: 'ps5', name: '@dualsense', link: 'USB', pct: 72, chg: false, on: true, hours: 7, calib: true},
@@ -53,6 +53,7 @@
     ready() { ready = true; pushState(); push(); if (st.welcome) js('setWelcome', true); },
     finish(auto) { st.autostart = !!auto; st.welcome = false; hide(); js('setWelcome', false); toast(T('n_tray')); },
     set_color(k, c) { st.colors[k] = c; },
+    set_tray(k, on) { st.tray = {...(st.tray || {}), [k]: on || undefined}; return Promise.resolve(); },
     set_pref(name, v) { if (name === 'autostart') st.autostart = !!v; else if (name in PREFS) st.prefs[name] = typeof PREFS[name] === 'number' ? Number(v) : v; pushState(); push(); },
     set_lang(c) { if (LANGS.includes(c)) { st.lang = c; pushState(); push(); } },
     rename(k, n) { n = (n || '').trim().slice(0, 40); if (n) st.names[k] = n; else delete st.names[k]; push(); },

@@ -36,23 +36,24 @@ No account, no driver, no window in your way: one icon next to the clock.
 
 ## Highlights
 
-- **One icon, every battery.** Click the icon next to the clock: the panel lists everything Onyx found, with the level,
-  whether it is charging, and the time left.
-- **A real 3D model** of your device turns above the list. Pick its colour (Midnight Black, Cosmic Red, Starlight Blue…)
-  with the dots under the percentage.
-- **Finds devices by itself.** Turn on a controller or plug in a headset later: it appears within seconds, no setup.
-- **Real time left.** Onyx watches how fast each battery drains or charges and tells you "3 h left" or "full in 40 min".
-- **Notifications when it matters:** battery low, almost empty, charge finished, device connected. Once per charge, never spam,
-  and silent while a game runs full screen (you get a summary when you leave it).
-- **Controller settings:** DualSense and DualShock 4 light bar colour (or a colour that follows the battery), player LEDs,
-  mic LED, rumble test, turn a Bluetooth controller off. Headsets supported by HeadsetControl: sidetone, lights, auto sleep, equaliser.
-- **Rename, hide or forget** any device, from its settings page (the sliders button).
-- **Preferences** for every notification, thresholds, the red dot on the icon, the 3D animation and more (gear button or right-click → Preferences).
-- **Light and dark theme**, or follow Windows.
-- **Six languages:** English, French, Spanish, German, Italian, Portuguese. Follows Windows, changeable from the welcome panel or the menu.
-- **Updates itself:** when a new version is out, the panel says so and one click installs it.
-- **Light on your PC.** Devices are read every 5 seconds (each read takes a few milliseconds); the panel only draws while it is open.
-- **Starts with Windows** if you want it to, and stays out of the taskbar's app list.
+<table>
+<tr>
+<td width="50%"><b>🔋 Every battery, one click</b><br>Level, charging state and real time left for each device.</td>
+<td width="50%"><b>🔍 Finds devices by itself</b><br>Turn one on and it shows up within seconds. No setup.</td>
+</tr>
+<tr>
+<td><b>📌 Percentages in the taskbar</b><br>Pin the devices you want as live numbers next to the clock.</td>
+<td><b>🔔 Smart notifications</b><br>Low, empty, charged, connected. Silent during full-screen games.</td>
+</tr>
+<tr>
+<td><b>🎮 Controller tools</b><br>Light bar, player LEDs, rumble, stick test and calibration.</td>
+<td><b>🧊 3D view</b><br>A model of each device, in its own colour.</td>
+</tr>
+<tr>
+<td><b>⬆️ Automatic updates</b><br>Installed on launch, or by hand if you prefer.</td>
+<td><b>🪶 Light on your PC</b><br>A few milliseconds every 5 seconds. Six languages, light and dark theme.</td>
+</tr>
+</table>
 
 ## Install
 
@@ -75,9 +76,8 @@ Onyx now lives next to the clock. If you do not see it, click the **^** arrow an
 
 <br>
 
-Onyx checks for new versions when it starts. When one is out, opening the panel shows **Update available**: click
-**Update now** and Onyx downloads the new version, replaces itself and restarts. You can also use **Install update** in the
-right-click menu, or turn the check off in Preferences.
+Onyx checks for new versions when it starts and installs them by itself, then restarts. To choose when, turn off
+**Install updates automatically** in Preferences: the panel then shows **Update available** and **Update now** installs it.
 
 By hand: right-click the Onyx icon, choose **Quit**, replace `Onyx.exe` with the new one and start it again.
 Your settings are kept.
@@ -202,21 +202,13 @@ python -m PyInstaller Onyx.spec   # build dist\Onyx.exe
 
 ## Credits
 
-- 3D models from Sketchfab, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/):
-  "Playstation 5 Dualsense" by AHarmlessPotato, "DualShock 4 PlayStation Controller" by shaielwolf,
-  "Black XBOX Controller" by CREATRBOI, "Wireless gaming headset with microphone" by NABEEL619,
+- 3D models from Sketchfab ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)): "Playstation 5 Dualsense" by AHarmlessPotato,
+  "DualShock 4 PlayStation Controller" by shaielwolf, "Black XBOX Controller" by CREATRBOI, "Wireless gaming headset with microphone" by NABEEL619,
   "PC wireless mouse" by che_be, "AirPods Pro" by Jed Falcone, "Logitech mechanical gaming keyboard" by BlackCube.
-- [three.js](https://threejs.org) (MIT) for the 3D view; [pywebview](https://pywebview.flowrl.com) and
-  [pystray](https://github.com/moses-palmer/pystray) for the panel and the icon; [hidapi](https://github.com/libusb/hidapi) to talk to the devices.
-- [HeadsetControl](https://github.com/Sapd/HeadsetControl) (GPL-3.0), bundled in `bin/` to read and set many gaming headsets.
-- Battery protocols of the gaming-mouse brands as documented by [Wireless-Device-Battery-Monitor](https://github.com/krisgfx9/Wireless-Device-Battery-Monitor),
-  [jige-battery](https://github.com/deepfry666/jige-battery) and [taskbar-battery-widget](https://github.com/Gabrielfch/taskbar-battery-widget).
-- Report layouts of the PlayStation controllers from the Linux `hid-playstation` driver; SteelSeries mouse commands from
-  [rivalcfg](https://github.com/flozz/rivalcfg); Logitech HID++ battery decoding and voltage curve from [Solaar](https://github.com/pwr-Solaar/Solaar).
-- Razer BlackShark V2 HyperSpeed protocol reverse-engineered by [justik13](https://github.com/justik13/razer-blackshark-v2-hyperspeed-webhid)
-  and [blackshark-battery](https://github.com/arkady-emelyanov/blackshark-battery).
-- DualSense and DualShock 4 stick calibration commands from [dualshock-tools](https://github.com/dualshock-tools/dualshock-tools.github.io) by the_al (MIT).
-- [Inter](https://rsms.me/inter/) font (OFL).
+- Bundled: [HeadsetControl](https://github.com/Sapd/HeadsetControl) (GPL-3.0), [three.js](https://threejs.org) (MIT), [Inter](https://rsms.me/inter/) (OFL).
+- Device protocols from [Solaar](https://github.com/pwr-Solaar/Solaar), [rivalcfg](https://github.com/flozz/rivalcfg),
+  [dualshock-tools](https://github.com/dualshock-tools/dualshock-tools.github.io), [Wireless-Device-Battery-Monitor](https://github.com/krisgfx9/Wireless-Device-Battery-Monitor)
+  and [razer-blackshark-v2-hyperspeed-webhid](https://github.com/justik13/razer-blackshark-v2-hyperspeed-webhid).
 
 ## Legal
 

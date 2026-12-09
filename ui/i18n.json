@@ -133,7 +133,11 @@
   "pt_save_confirm": "Confirmer l'enregistrement",
   "pt_save_warn": "Cela remplace la calibration enregistrée dans la manette. Tu peux recalibrer quand tu veux.",
   "pt_saved": "Enregistré dans la manette.",
-  "pt_cal_fail": "La manette a refusé. Rien n'a été enregistré : débranche-la, rebranche-la et réessaie."
+  "pt_cal_fail": "La manette a refusé. Rien n'a été enregistré : débranche-la, rebranche-la et réessaie.",
+  "auto_install": "Installer les mises à jour automatiquement",
+  "taskbar": "Barre des tâches",
+  "tray_pct": "Afficher le pourcentage dans la barre des tâches",
+  "n_updated": "Onyx a été mis à jour en {v}."
  },
  "en": {
   "_name": "English",
@@ -269,7 +273,11 @@
   "pt_save_confirm": "Confirm: save to the controller",
   "pt_save_warn": "This replaces the calibration stored in the controller. You can recalibrate at any time.",
   "pt_saved": "Saved in the controller.",
-  "pt_cal_fail": "The controller refused. Nothing was saved; unplug and replug it, then try again."
+  "pt_cal_fail": "The controller refused. Nothing was saved; unplug and replug it, then try again.",
+  "auto_install": "Install updates automatically",
+  "taskbar": "Taskbar",
+  "tray_pct": "Show the percentage in the taskbar",
+  "n_updated": "Onyx updated to {v}."
  },
  "es": {
   "_name": "Español",
@@ -405,7 +413,11 @@
   "pt_save_confirm": "Confirmar el guardado",
   "pt_save_warn": "Esto sustituye la calibración guardada en el mando. Puedes recalibrar cuando quieras.",
   "pt_saved": "Guardado en el mando.",
-  "pt_cal_fail": "El mando lo ha rechazado. No se ha guardado nada: desconéctalo, vuelve a conectarlo e inténtalo otra vez."
+  "pt_cal_fail": "El mando lo ha rechazado. No se ha guardado nada: desconéctalo, vuelve a conectarlo e inténtalo otra vez.",
+  "auto_install": "Instalar las actualizaciones automáticamente",
+  "taskbar": "Barra de tareas",
+  "tray_pct": "Mostrar el porcentaje en la barra de tareas",
+  "n_updated": "Onyx se ha actualizado a la {v}."
  },
  "de": {
   "_name": "Deutsch",
@@ -541,7 +553,11 @@
   "pt_save_confirm": "Speichern bestätigen",
   "pt_save_warn": "Das ersetzt die im Controller gespeicherte Kalibrierung. Du kannst jederzeit neu kalibrieren.",
   "pt_saved": "Im Controller gespeichert.",
-  "pt_cal_fail": "Der Controller hat abgelehnt. Nichts wurde gespeichert: abstecken, wieder anstecken und erneut versuchen."
+  "pt_cal_fail": "Der Controller hat abgelehnt. Nichts wurde gespeichert: abstecken, wieder anstecken und erneut versuchen.",
+  "auto_install": "Updates automatisch installieren",
+  "taskbar": "Taskleiste",
+  "tray_pct": "Prozentwert in der Taskleiste anzeigen",
+  "n_updated": "Onyx wurde auf {v} aktualisiert."
  },
  "it": {
   "_name": "Italiano",
@@ -677,7 +693,11 @@
   "pt_save_confirm": "Conferma il salvataggio",
   "pt_save_warn": "Sostituisce la calibrazione salvata nel controller. Puoi ricalibrare quando vuoi.",
   "pt_saved": "Salvato nel controller.",
-  "pt_cal_fail": "Il controller ha rifiutato. Non è stato salvato nulla: scollegalo, ricollegalo e riprova."
+  "pt_cal_fail": "Il controller ha rifiutato. Non è stato salvato nulla: scollegalo, ricollegalo e riprova.",
+  "auto_install": "Installa automaticamente gli aggiornamenti",
+  "taskbar": "Barra delle applicazioni",
+  "tray_pct": "Mostra la percentuale nella barra delle applicazioni",
+  "n_updated": "Onyx è stato aggiornato alla {v}."
  },
  "pt": {
   "_name": "Português",
@@ -813,6 +833,10 @@
   "pt_save_confirm": "Confirmar a gravação",
   "pt_save_warn": "Isto substitui a calibração guardada no comando. Podes recalibrar quando quiseres.",
   "pt_saved": "Guardado no comando.",
-  "pt_cal_fail": "O comando recusou. Nada foi guardado: desliga-o, volta a ligá-lo e tenta de novo."
+  "pt_cal_fail": "O comando recusou. Nada foi guardado: desliga-o, volta a ligá-lo e tenta de novo.",
+  "auto_install": "Instalar atualizações automaticamente",
+  "taskbar": "Barra de tarefas",
+  "tray_pct": "Mostrar a percentagem na barra de tarefas",
+  "n_updated": "O Onyx foi atualizado para a {v}."
  }
 }

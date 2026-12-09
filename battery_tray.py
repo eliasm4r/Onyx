@@ -4,7 +4,7 @@ import ctypes, json, os, platform, shutil, subprocess, sys, tempfile, threading,
 from ctypes import wintypes
 import pystray, webview
 import devices as D
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 VERSION, REPO = '0.2.7', 'eliasm4r/Onyx'
 POLL_S, POLL_OPEN_S = 5, 2                           # relecture : panneau fermé / ouvert (lecture HID ~quelques ms)
@@ -23,7 +23,7 @@ u32.MonitorFromPoint.argtypes, u32.MonitorFromPoint.restype = [wintypes.POINT, w
 
 # ---------------------------------------------------------------- réglages et langue
 PREFS = dict(notify_low=True, notify_critical=True, notify_full=True, notify_connect=True, low=20, critical=10,
-             game_mode=True, red_dot=True, spin=True, theme='system', light_battery=False, auto_update=True, show_off=True)
+             game_mode=True, red_dot=True, spin=True, theme='system', light_battery=False, auto_update=True, auto_install=True, show_off=True)
 I18N = json.load(open(os.path.join(HERE, 'ui', 'i18n.json'), encoding='utf-8'))
 LANGS = {0x0C: 'fr', 0x09: 'en', 0x0A: 'es', 0x07: 'de', 0x10: 'it', 0x16: 'pt'}   # langue principale Windows -> code
 settings = {}
@@ -142,6 +142,72 @@ def tooltip(devs):
     return '\n'.join(lines)[:127]
 
 
+def taskbar_light():
+    """Barre des tâches claire (SystemUsesLightTheme) : les chiffres des icônes passent en noir."""
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\Microsoft\Windows\CurrentVersion\Themes\Personalize') as k:
+            return winreg.QueryValueEx(k, 'SystemUsesLightTheme')[0] == 1
+    except OSError:
+        return False
+
+
+def _font(size):
+    for name in ('segoeuib.ttf', 'arialbd.ttf'):
+        try:
+            return ImageFont.truetype(name, size)
+        except OSError:
+            pass
+    return ImageFont.load_default(size)
+
+
+def pct_icon(pct, chg, low, light):
+    """Icône de 64 px avec le pourcentage en gros : rouge sous le seuil, trait vert en dessous pendant la charge."""
+    img = Image.new('RGBA', (64, 64), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    txt = str(pct)
+    color = LOW if (low is not None and pct <= low and not chg) else (20, 20, 24, 255) if light else (255, 255, 255, 255)
+    d.text((32, 30), txt, font=_font(56 if len(txt) < 3 else 38), fill=color, anchor='mm')
+    if chg:
+        d.rounded_rectangle((12, 55, 52, 62), radius=3, fill=(108, 203, 95, 255))
+    return img
+
+
+class DeviceIcon(pystray.Icon):
+    """Icône d'un appareil : un clic ouvre le panneau sur lui."""
+    def __init__(self, k, *a, **kw):
+        super().__init__(*a, **kw)
+        self.k = k
+
+    def _on_notify(self, wparam, lparam):
+        if lparam == 0x0202:                         # WM_LBUTTONUP
+            panel.show()                             # ouvre toujours, ne referme jamais
+            panel.focus(self.k)
+        else:
+            super()._on_notify(wparam, lparam)
+
+
+dev_icons = {}   # clé -> DeviceIcon affichée
+
+
+def update_dev_icons(devs, low):
+    """Une icône par appareil choisi, connecté et lisible ; retirée quand il s'éteint ou qu'on la désactive."""
+    want = {d['k']: d for d in devs if settings['tray'].get(d['k']) and d['on'] and d['pct'] is not None}
+    for k in [k for k in dev_icons if k not in want or stopping.is_set()]:
+        dev_icons.pop(k).stop()
+    light, new = taskbar_light(), False
+    for k, d in want.items():
+        img, title = pct_icon(d['pct'], d['chg'], low, light), f"{d['name']}: {d['pct']} %"[:127]
+        ic = dev_icons.get(k)
+        if ic is None:
+            ic = dev_icons[k] = DeviceIcon(k, f'onyx-{k}', img, title)
+            threading.Thread(target=ic.run, daemon=True).start()
+            new = True
+        else:
+            ic.icon, ic.title = img, title
+    if new:
+        threading.Timer(3, promote_icon, kwargs={'only_new': True}).start()   # pas sous ^ : l'utilisateur les a demandées
+
+
 LOGO = Image.open(os.path.join(HERE, 'icon.ico')).convert('RGBA').resize((64, 64), Image.LANCZOS)
 
 
@@ -193,7 +259,7 @@ def log_tail(n=15):
         return open(LOGFILE, encoding='utf-8', errors='replace').read().splitlines()[-n:]
     except OSError:
         return []
-DEFAULTS = lambda: dict(colors={}, names={}, hidden={}, lights={}, rates={}, prefs={}, lang=None)
+DEFAULTS = lambda: dict(colors={}, names={}, hidden={}, lights={}, rates={}, tray={}, prefs={}, lang=None)
 
 
 def launch_cmd():
@@ -277,8 +343,9 @@ def first_run_setup():
     threading.Thread(target=shortcut_setup, daemon=True).start()
 
 
-def promote_icon():
-    """Windows 11 range les nouvelles icônes sous ^ : on montre la nôtre, une seule fois (premier lancement)."""
+def promote_icon(only_new=False):
+    """Windows 11 range les nouvelles icônes sous ^ : on montre la nôtre, une seule fois (premier lancement).
+    only_new : seulement les entrées que Windows vient de créer (sans choix de l'utilisateur), pour les icônes d'appareils."""
     if not getattr(sys, 'frozen', False):
         return
     try:
@@ -290,6 +357,12 @@ def promote_icon():
                     except OSError:
                         continue
                     if os.path.basename(path).lower() == os.path.basename(sys.executable).lower():
+                        if only_new:
+                            try:
+                                winreg.QueryValueEx(k, 'IsPromoted')
+                                continue                 # déjà réglée, par Windows ou par l'utilisateur
+                            except OSError:
+                                pass
                         winreg.SetValueEx(k, 'IsPromoted', 0, winreg.REG_DWORD, 1)
     except OSError:
         pass
@@ -428,6 +501,8 @@ def check_update():
     update.update(v=v, url=url, page=rel.get('html_url') or f'https://github.com/{REPO}/releases/latest')
     icon.update_menu()
     panel.push_state()                           # pas de notification Windows : l'écran du panneau et le menu suffisent
+    if prefs()['auto_install'] and getattr(sys, 'frozen', False) and url:
+        install_update(auto=True)                    # sans clic ; en cas d'échec, le bouton du panneau reste là
 
 
 def stale_instances(exe):
@@ -475,7 +550,7 @@ def old_name(exe):
     return exe + ('.old' if n == 1 else f'.old{n}')
 
 
-def install_update():
+def install_update(auto=False):
     """Télécharge le nouvel Onyx.exe, prend la place de l'ancien (renommé .old, supprimé au prochain lancement) et redémarre."""
     if not update:
         return False
@@ -493,23 +568,26 @@ def install_update():
         os.replace(exe + '.new', exe)
     except Exception:                                # réseau, antivirus, dossier protégé… : téléchargement à la main
         D.LOG.append(f'update failed: {sys.exc_info()[1]!r}')
+        log(f'update to {update.get("v")} failed: {sys.exc_info()[1]!r}')
         try:
             os.remove(exe + '.new')
         except OSError:
             pass
+        if auto:                                     # au lancement : pas de page qui s'ouvre toute seule, on réessaiera
+            return False
         icon.notify(T('n_update_fail'), APP)
         os.startfile(update['page'])
         return False
     log(f'updated to {update.get("v")}, restarting')
-    relaunch(exe)
+    relaunch(exe, '--updated')
     quit_app()
     return True
 
 
-def relaunch(exe):
+def relaunch(exe, *args):
     ctypes.windll.kernel32.CloseHandle(MUTEX)       # le nouveau ne doit pas se croire déjà lancé
     # nouveau processus indépendant : sinon il réutilise le dossier _MEI de l'ancien, que l'ancien ne peut plus supprimer
-    subprocess.Popen([exe, '--startup'], env=dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT='1'), cwd=os.path.dirname(exe),
+    subprocess.Popen([exe, '--startup', *args], env=dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT='1'), cwd=os.path.dirname(exe),
                      close_fds=True, creationflags=0x00000008 | 0x00000200)   # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
 
 
@@ -520,7 +598,7 @@ class MONITORINFO(ctypes.Structure):
 
 def ui_state():
     return dict(t=dict(I18N['en'], **I18N.get(lang(), {})), lang=lang(), langs={c: v['_name'] for c, v in I18N.items()},
-                prefs=prefs(), autostart=autostart_on(), hidden=[{'k': k, 'name': n} for k, n in settings['hidden'].items()],
+                prefs=prefs(), tray=settings['tray'], autostart=autostart_on(), hidden=[{'k': k, 'name': n} for k, n in settings['hidden'].items()],
                 version=VERSION, update=update.get('v'))
 
 
@@ -567,6 +645,18 @@ class Panel:
         settings['colors'][k] = color
         save_settings()
 
+    def focus(self, k):
+        window.evaluate_js(f'typeof select === "function" && select({json.dumps(k)})')
+
+    def set_tray(self, k, on):
+        """Afficher le pourcentage de cet appareil en icône dans la barre des tâches."""
+        if on:
+            settings['tray'][k] = True
+        else:
+            settings['tray'].pop(k, None)
+        save_settings()
+        refresh.set()
+
     def set_pref(self, name, value):
         if name == 'autostart':
             set_autostart(bool(value))
@@ -609,7 +699,7 @@ class Panel:
 
     def forget(self, k):
         seen.pop(k, None)
-        for s in ('colors', 'names', 'lights', 'rates'):
+        for s in ('colors', 'names', 'lights', 'rates', 'tray'):
             settings[s].pop(k, None)
         save_settings()
         refresh.set()
@@ -799,6 +889,7 @@ def poll_once(flags, first, pending):
     apply_lights(devs)
     icon.icon = make_icon(devs, p['low'] if p['red_dot'] else None)
     icon.title = tooltip(devs)
+    update_dev_icons(devs, p['low'])
     panel.push(devs)
     msgs = alerts(devs, flags, p, first)
     if msgs and p['game_mode'] and busy():
@@ -832,6 +923,8 @@ def quit_app():
     threading.Timer(3, os._exit, (0,)).start()
     try:
         icon.stop()
+        for ic in list(dev_icons.values()):
+            ic.stop()
         window.destroy()
     except Exception:
         os._exit(0)
@@ -873,6 +966,8 @@ def main():
                                    background_color='#F4F4F7' if light_theme() else '#1F1F22')   # pas d'éclair sombre en thème clair
     window.events.loaded += panel.on_loaded
     window.events.closing += on_closing
+    if '--updated' in sys.argv:                      # on vient de se mettre à jour tout seul : on le dit, une fois
+        threading.Timer(4, lambda: icon.notify(T('n_updated', v=VERSION), APP)).start()
     log(f'start {VERSION}')
     webview.start(poll_loop, http_server=True)
     if not stopping.is_set():                        # fenêtre détruite sans Quitter (WebView2 tombé…) : Onyx revient
@@ -893,6 +988,11 @@ def on_closing():
 def self_test():
     global settings
     D.self_test()
+    for pct, chg, light in ((5, False, False), (72, True, True), (100, False, False)):
+        assert pct_icon(pct, chg, 20, light).getbbox()                # quelque chose est dessiné
+    assert any(p[:3] == LOW[:3] for p in pct_icon(5, False, 20, False).getdata())          # sous le seuil : rouge
+    assert not any(p[:3] == LOW[:3] for p in pct_icon(80, False, 20, False).getdata())
+    assert any(p[:3] == (108, 203, 95) for p in pct_icon(50, True, 20, False).getdata())   # trait de charge
     settings = dict(DEFAULTS(), _gone=True)          # _gone : le test n'écrit jamais le vrai fichier de réglages
     settings['lang'] = 'fr'
     for code, s in I18N.items():                       # même jeu de clés dans toutes les langues

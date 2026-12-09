@@ -418,7 +418,7 @@ const opt = (label, ctl) => `<label class="opt"><span>${label}</span>${ctl}</lab
 const select_ = (id, items, cur) => `<select id="${id}">${cur === -1 ? '<option value="" disabled selected hidden>—</option>' : ''}${items.map(([v, n]) => `<option value="${esc(v)}" ${String(v) === String(cur) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
 const LIGHTS = [['#ffffff', 'c_white'], ['#ff0000', 'c_red'], ['#ff6a00', 'c_orange'], ['#00d040', 'c_green'], ['#00c8ff', 'c_cyan'], ['#0040ff', 'c_blue'],
                 ['#8a2bff', 'c_purple'], ['#ff3cac', 'c_pink']];   // blanc d'abord : couleur par défaut
-const PREF_GROUPS = [['p_general', ['autostart', 'auto_update']],
+const PREF_GROUPS = [['p_general', ['autostart', 'auto_update', 'auto_install']],
                      ['p_notifs', ['notify_low', 'notify_critical', 'notify_full', 'notify_connect', 'game_mode']],
                      ['p_display', ['red_dot', 'spin', 'show_off']], ['p_controllers', ['light_battery']]];
 
@@ -471,6 +471,7 @@ function renderPage(){
     if (caps.includes('inactive')) h += opt(t('inactive'), select_('hIdle', [[0, t('never')], ...[5, 10, 15, 30, 60, 90].map(n => [n, t('minutes', {n})])], -1));
     if (caps.includes('equalizer preset') && d.presets?.length) h += opt(t('eq'), select_('hEq', d.presets.map((n, i) => [i, n]), -1));
   }
+  h += `<h2>${t('taskbar')}</h2>` + opt(t('tray_pct'), toggle('dTray', !!(S.tray || {})[d.k], !d.on && !(S.tray || {})[d.k]));
   h += `<div style="display:flex;gap:8px;margin-top:14px"><button class="btn" id="dHide">${t('hide')}</button>` +
        (d.on ? '' : `<button class="btn danger" id="dForget">${t('forget')}</button>`) + '</div>';
   b.innerHTML = h;
@@ -486,6 +487,7 @@ function renderPage(){
   on('dMic', 'change', e => { cfg.mic = e.target.checked; d.cfg = cfg; api()?.pad(k, 'mic', cfg.mic); });
   on('dVib', 'click', () => api()?.vibrate(k));
   on('dTest', 'click', () => openPage('test:' + k));
+  on('dTray', 'change', e => { S.tray = {...(S.tray || {}), [k]: e.target.checked || undefined}; api()?.set_tray(k, e.target.checked); });
   on('dOff', 'click', () => api()?.power_off(k));
   on('hSide', 'change', e => api()?.headset(k, 'sidetone', +e.target.value));
   on('hLights', 'change', e => api()?.headset(k, 'lights', e.target.checked ? 1 : 0));
