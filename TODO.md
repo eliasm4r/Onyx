@@ -4,7 +4,7 @@
 - [x] `git init` + `.gitignore`, `requirements.txt`
 - [x] README dans le style AgeOfCalamityRecomp / WondersBeyondRecomp (en-tête, badges, encadrés, FAQ, build, crédits)
 - [x] Release avec `Onyx.exe` (v0.1.0, puis v0.2.0)
-- [ ] **Le dépôt est privé** : ta pote ne peut pas télécharger l'exe et la vérification des mises à jour (API GitHub sans compte) renvoie 404 → passer le dépôt en public quand tu veux
+- [x] Dépôt public (téléchargement et mises à jour accessibles sans compte)
 - [x] Maquettes rangées dans `design/`, `BatteryTray.spec` supprimé
 - [x] Licences des modèles 3D : tous CC BY 4.0 (auteurs lus dans les .glb), crédités dans le README et `panel.html`
 
@@ -47,4 +47,4 @@
 ## À vérifier sur le PC (non testé en headless)
 - Ouvrir le vrai panneau (pywebview) : boutons engrenage / curseurs, pages, menu clic droit
 - Lumière / LEDs / vibrations sur une vraie DualSense ; « Éteindre la manette » en Bluetooth
-- Mise à jour de bout en bout (nécessite le dépôt public et une release plus récente)
+- Mise à jour de bout en bout (à la prochaine release, depuis une 0.2.1)
