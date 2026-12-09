@@ -253,8 +253,277 @@ def q_pulsar(h, pid):
     return None
 
 
+# ---------------------------------------------------------------- ASUS ROG : souris et claviers (requête 12 01 clavier / 12 07 souris)
+# pid : (nom, type, interface du canal sans numéro de rapport ou None = Omni seulement, -1 = toutes, octet batterie, multiplicateur)
+# Sur le récepteur Omni / SpeedNova : collection col02 (clavier, rapport 02) ou col03 (souris, rapport 03) de l'interface 2.
+_K, _M = 'keyboard', 'mouse'
+ROG = {0x1A85: ('ROG Azoth', _K, 1, 6, 1), 0x1A83: ('ROG Azoth', _K, 1, 6, 1), 0x1C10: ('ROG Azoth 96 HE', _K, 1, 6, 1),
+       0x1B42: ('ROG Azoth Extreme', _K, None, 6, 1), 0x1B3F: ('ROG Azoth Extreme', _K, 1, 6, 1),
+       0x1CF1: ('ROG Azoth Extreme SE', _K, None, 6, 1), 0x1CEF: ('ROG Azoth Extreme SE', _K, 1, 6, 1),
+       0x1C25: ('ROG Azoth X', _K, 1, 6, 1), 0x1C24: ('ROG Azoth X', _K, 1, 6, 1),
+       0x193E: ('ROG Falchion', _K, 1, 11, 1), 0x193C: ('ROG Falchion', _K, 1, 11, 1), 0x1B04: ('ROG Falchion RX', _K, -1, 11, 1),
+       0x1B06: ('ROG Falchion RX Low Profile', _K, None, 11, 1),
+       0x1AB0: ('ROG Strix Scope II 96', _K, None, 6, 1), 0x1AAE: ('ROG Strix Scope II 96', _K, 1, 6, 1),
+       0x1B7A: ('ROG Strix Scope II 96 RX', _K, None, 6, 1), 0x1B78: ('ROG Strix Scope II 96 RX', _K, 1, 6, 1),
+       0x1A07: ('ROG Strix Scope RX TKL', _K, -1, 6, 1),
+       0x18E5: ('ROG Chakram', _M, 0, 5, 25), 0x18E3: ('ROG Chakram', _M, 0, 5, 25), 0x1A1A: ('ROG Chakram X', _M, 0, 5, 1),
+       0x1A18: ('ROG Chakram X', _M, 0, 5, 1), 0x18A0: ('ROG Gladius II Wireless', _M, 2, 5, 25),
+       0x197F: ('ROG Gladius III Wireless', _M, 0, 5, 1), 0x197D: ('ROG Gladius III Wireless', _M, 0, 5, 1),
+       0x1A72: ('ROG Gladius III Aimpoint', _M, 0, 5, 1), 0x1A70: ('ROG Gladius III Aimpoint', _M, 0, 5, 1),
+       0x1B0C: ('ROG Gladius III Aimpoint EVA-02', _M, 0, 5, 1), 0x1B0A: ('ROG Gladius III Aimpoint EVA-02', _M, 0, 5, 1),
+       0x1A94: ('ROG Harpe Ace Aim Lab Edition', _M, 0, 5, 1), 0x1A92: ('ROG Harpe Ace Aim Lab Edition', _M, 0, 5, 1),
+       0x1B68: ('ROG Harpe Ace Extreme', _M, None, 5, 1), 0x1B69: ('ROG Harpe Ace Extreme', _M, None, 5, 1),
+       0x1B67: ('ROG Harpe Ace Extreme', _M, 0, 5, 1), 0x1B65: ('ROG Harpe Ace Mini', _M, None, 5, 1),
+       0x1B63: ('ROG Harpe Ace Mini', _M, 0, 5, 1), 0x1AD0: ('ROG Harpe II Ace', _M, None, 5, 1), 0x1C69: ('ROG Harpe II Ace', _M, 0, 5, 1),
+       0x1960: ('ROG Keris Wireless', _M, 0, 5, 25), 0x195E: ('ROG Keris Wireless', _M, 0, 5, 25),
+       0x1A59: ('ROG Keris Wireless EVA Edition', _M, 0, 5, 25), 0x1A57: ('ROG Keris Wireless EVA Edition', _M, 0, 5, 25),
+       0x1A68: ('ROG Keris Wireless Aimpoint', _M, 0, 5, 1), 0x1A6A: ('ROG Keris Wireless Aimpoint', _M, None, 5, 1),
+       0x1A66: ('ROG Keris Wireless Aimpoint', _M, 0, 5, 1), 0x1B1A: ('ROG Keris II Ace', _M, None, 5, 1),
+       0x1B18: ('ROG Keris II Ace', _M, None, 5, 1), 0x1B16: ('ROG Keris II Ace', _M, 0, 5, 1),
+       0x1C0E: ('ROG Keris II Origin', _M, None, 5, 1), 0x1C0C: ('ROG Keris II Origin', _M, 0, 5, 1),
+       0x1D4E: ('ROG Keris II Origin', _M, None, 5, 1), 0x1D4C: ('ROG Keris II Origin', _M, 0, 5, 1),
+       0x1908: ('ROG Pugio II', _M, 0, 5, 25), 0x1906: ('ROG Pugio II', _M, 0, 5, 25), 0x1979: ('ROG Spatha X', _M, 0, 5, 1),
+       0x1977: ('ROG Spatha X', _M, 0, 5, 1), 0x18B4: ('ROG Strix Carry', _M, 1, 7, 25),
+       0x1949: ('ROG Strix Impact II Wireless', _M, 0, 5, 25), 0x1947: ('ROG Strix Impact II Wireless', _M, 0, 5, 25),
+       0x1AD7: ('ROG Strix Impact III Wireless', _M, None, 5, 1)}
+_rog_awake = set()
+
+
+def q_rog(h, pid):
+    name, kind, iface, off, scale = ROG[pid]
+    d, kb = h.d, kind == _K
+    rid = 2 if kb else 3
+    if not (d['interface_number'] == 2 and (b'col02' if kb else b'col03') in bytes(d['path']).lower()):
+        if iface is None or iface >= 0 and d['interface_number'] != iface:
+            return None
+        rid = 0
+    sub = 1 if kb else 7
+    norm = lambda x: list(x) if rid else [0] + list(x)       # les octets comptent le numéro de rapport
+    ok = lambda x: len(x) >= 12 and x[1:3] in ([0xFF, 0xAA], [0x12, sub])
+    x = _xfer(h, [rid, 0x12, sub], lambda y: ok(norm(y)))
+    if x is None:
+        return None
+    x = norm(x)
+    if x[1:3] == [0xFF, 0xAA]:                               # endormi ; un canal de récepteur répond pareil quand rien n'est appairé
+        return OFF if not rid or pid in _rog_awake else None
+    if rid:
+        _rog_awake.add(pid)
+    if kb:
+        return (x[off], x[9] == 1) if x[off] <= 100 else None
+    v = x[off] * scale
+    return (v, x[10] != 0) if 0 < v <= 100 else OFF
+
+
+# ASUS ROG Pelta / Delta II (casques) et Cetra Open (écouteurs) : rapport CC, interface 3
+ROG_HS = {0x1B84: ('ROG Pelta', 'headset'), 0x1AFA: ('ROG Delta II', 'headset'), 0x1CAC: ('ROG Cetra Open Wireless', 'earbuds')}
+
+
+def _rog_hs_ask(h, cmd):
+    asleep = lambda x: x[1:3] == [0xFF, 0xAA] or x[5:7] == [0xFF, 0xAA]
+    x = _xfer(h, [0xCC, 0x12, cmd], lambda x: len(x) >= 8 and x[0] == 0xCC and (asleep(x) or x[1] == 0x12 and x[2] == cmd), tries=12)
+    return OFF if x and asleep(x) else x
+
+
+def q_rog_hs(h, pid):
+    x = _rog_hs_ask(h, 0x12 if pid == 0x1CAC else 0x07)
+    if x in (None, OFF):
+        return x
+    if pid == 0x1CAC:                                        # gauche, droite : le plus bas des deux
+        lv = [v for v in x[5:7] if 0 < v <= 100]
+        return (min(lv), False) if lv else OFF
+    if x[6] > 100:
+        return OFF                                           # FE : niveau pas encore connu
+    c = _rog_hs_ask(h, 0x08)
+    return x[6], isinstance(c, list) and c[5] == 1
+
+
+# ---------------------------------------------------------------- MSI : VERSA 300 ELITE, Clutch GM31 (0F 20, octet 14 = % + bit 7 en charge)
+MSI = {0x9E22: (0xFF0D, 0xB0), 0x0D3C: (0xFF00, 1), 0x0D3B: (0xFF00, 1)}
+
+
+def q_msi(h, pid):
+    x = _xfer(h, [0, 0x0F, 0x20], lambda x: len(x) >= 15 and x[:2] == [0x0F, 0x20], tries=10)
+    if x is None or x[14] & 0x7F > 100:
+        return None
+    pct, chg = x[14] & 0x7F, bool(x[14] & 0x80)
+    return OFF if pct == 0 and not chg else (pct, chg or pid == 0x0D3B)
+
+
+# ---------------------------------------------------------------- BenQ ZOWIE EC-CW (A5 03 -> tension, %)
+def zowie_pct(mv):
+    pts = [(4200, 100), (4000, 75), (3890, 50), (3760, 25), (3680, 10), (3500, 0)]
+    if mv >= pts[0][0]:
+        return 100
+    for (v1, p1), (v2, p2) in zip(pts, pts[1:]):
+        if mv >= v2:
+            return round(p2 + (p1 - p2) * (mv - v2) / (v1 - v2))
+    return 0
+
+
+def q_zowie(h, pid):
+    mv = lambda x: x[0] | x[1] << 8
+    x = _xfer(h, [0, 0xA5, 0x03], lambda x: len(x) >= 3 and (mv(x) == 0 or 3000 <= mv(x) <= 4500), tries=10)
+    if x is None:
+        return None
+    if mv(x) == 0:
+        return OFF                                           # souris pas reliée
+    return (x[2] if 0 < x[2] <= 100 else zowie_pct(mv(x))), pid == 0x8005
+
+
+# ---------------------------------------------------------------- VAXEE (rapport feature 0E : A5 <commande> 01 01 ; batterie 0-20)
+def _vaxee_get(h, cmd):
+    for _ in range(2):
+        x = _feat(h, [0x0E, 0xA5, cmd, 1, 1] + [0] * 59, 64, .1)
+        if len(x) >= 6 and x[:3] == [0x0E, 0xA5, cmd] and x[4] == 1:
+            return x[5]
+    return None
+
+
+def q_vaxee(h, pid):
+    b = _vaxee_get(h, 0x0B)
+    if b is None or b > 20:
+        return None
+    return b * 5, bool(_vaxee_get(h, 0x10))
+
+
+# ---------------------------------------------------------------- Ninjutso Sora V2 (feature 05 15) et Ten / Ten Air (feature 06)
+def q_sora(h, pid):
+    res = None
+    for i in range(4):
+        if i:
+            time.sleep(.09)
+        x = _feat(h, [5, 0x15, 0, 0, 1] + [0] * 27, 64, .015)
+        if len(x) < 13 or x[:2] != [5, 0x15] or x[9] > 100:
+            continue
+        if pid == 0xAE11 or x[12]:                           # câble, ou souris reliée au récepteur
+            return x[9] or 100, x[10] != 0                   # 0 = pleine
+        res = OFF
+    return res
+
+
+def _ten_get(h, cmd):
+    h.send_feature_report(bytes([6, cmd, 0, 0, 1] + [0] * 11))
+    for _ in range(3):
+        time.sleep(.03)
+        x = list(h.get_feature_report(6, 16) or [])
+        if len(x) >= 9 and x[:2] == [6, cmd]:
+            return x[8]
+    return None
+
+
+def q_ten(h, pid):
+    on = _ten_get(h, 0x13)
+    if on is None:
+        return None
+    if on != 1:
+        return OFF
+    pct = _ten_get(h, 0x12)
+    return (pct, bool(_ten_get(h, 0x11))) if pct is not None and pct <= 100 else None
+
+
+# ---------------------------------------------------------------- Endgame Gear OP1w 4k / XM2w 4k (dongle 4K, feature A1)
+EG_NAMES = {0x1972: 'Endgame Gear OP1w 4k', 0x1984: 'Endgame Gear OP1w 4k v2', 0x1968: 'Endgame Gear XM2w 4k', 0x1982: 'Endgame Gear XM2w 4k v2'}
+
+
+def _eg(h, cmd, target):
+    h.send_feature_report(bytes([0xA1, cmd, target] + [0] * 61))
+    for i in range(3):
+        time.sleep(.15 + i * .1)
+        x = list(h.get_feature_report(0xA1, 64) or [])
+        if len(x) < 20 or x[0] != 0xA1:
+            return None, x
+        if x[1] != 3:                                        # 03 = occupé, relire
+            return x[1], x
+    return 3, x
+
+
+def q_endgame(h, pid):
+    st, x = _eg(h, 0xB4, 0)
+    if st != 1:                                              # après un échec le dongle attend une sonde 0F
+        if _eg(h, 0x0F, 0x0F)[0] != 1:
+            _eg(h, 0x0F, 1)
+        st, x = _eg(h, 0xB4, 0)
+    if st in (0x08, 0x11):
+        return OFF
+    if st != 1 or x[16] > 100:
+        return None
+    st, i = _eg(h, 0x0E, 0)
+    name = EG_NAMES.get(i[18] | i[19] << 8) if st == 1 and i[16:18] == [0x67, 0x33] else None
+    return [('', name or 'Endgame Gear 4k', 'mouse', (x[16], False))]
+
+
+# ---------------------------------------------------------------- NZXT Lift Elite (4E 02 81 00 B0 -> 4E 02 97, % octets 17-18)
+def q_nzxt(h, pid):
+    x = _xfer(h, [0, 0x4E, 0x02, 0x81, 0x00, 0xB0], lambda x: len(x) >= 27 and x[:3] == [0x4E, 0x02, 0x97], tries=10, timeout=150)
+    if x is None:
+        return None                                          # souris éteinte, ou NZXT CAM garde le dongle
+    pct = x[17] | x[18] << 8
+    return (pct, bool(x[22] & 1)) if pct <= 100 else None
+
+
+# ---------------------------------------------------------------- Cooler Master MM712 / MM731 (46 81 -> 47 81 <modèle> ... % octet 10)
+def q_coolermaster(h, pid):
+    x = _xfer(h, [0, 0x46, 0x81, 0], lambda x: len(x) >= 13 and x[:2] == [0x47, 0x81])
+    if x is None:
+        return None
+    name = ('Cooler Master MM712' if pid == 0x0169 or pid == 0x01B7 and x[2] == 0x50 else
+            'Cooler Master MM731' if pid == 0x0167 or pid == 0x01B7 and x[2] == 0x70 else 'Cooler Master wireless mouse')
+    return [('', name, 'mouse', (x[10], x[11] != 0) if 0 < x[10] <= 100 else OFF)]
+
+
+# ---------------------------------------------------------------- récepteurs Rongyuan (Attack Shark, Ajazz, MonsGeek, Akko...) : clavier + souris
+RONGYUAN = {(k >> 16, k & 0xFFFF) for k in (
+    0x0DB0197E, 0x0DB08E9A, 0x145F0376, 0x145F038D, 0x14A5C045, 0x25AA2008, 0x25AA4008, 0x25AA4018, 0x31514011,
+    0x31514014, 0x31514017, 0x31514021, 0x31514027, 0x3151402D, 0x31514038, 0x31515006, 0x31515007, 0x31515008,
+    0x31515020, 0x31515026, 0x3151502B, 0x31515031, 0x31515037, 0x31515038, 0x3151503D, 0x3151503F, 0x31515040,
+    0x31515042, 0x31515045, 0x3151504B, 0x3151504E, 0x31515050, 0x31515052, 0x31515055, 0x3151505A, 0x342DE3E0,
+    0x342DE3E1, 0x342DE3E2, 0x342DE3E6, 0x342DE3E7, 0x342DE3E8, 0x342DE3F5, 0x342DE3F6, 0x342DE3F7, 0x342DE3FB,
+    0x342DE3FC, 0x342DE3FD, 0x347AA302, 0x347AA305, 0x374AA205, 0x374AA217, 0x374AA220, 0x374AA223, 0x374AA226,
+    0x374AA229, 0x374AA234, 0x374AA237, 0x374AA251, 0x374AA263, 0x374AA268, 0x374AA311, 0x374AA314, 0x374AA319,
+    0x374AA322, 0x374AA329, 0x374AA355, 0x379A1804, 0x379A1807, 0x38A90002, 0x38EE0000, 0x38EE0002, 0x38EE0039,
+    0x391D1A04, 0x391D1A08, 0x391D1A0E, 0x391D1A13, 0x391D1A25, 0x391D1A2B, 0x391D1A34, 0x391D2017, 0x391D2A05)}
+RY_WORDS = {'2.4G', '2.4GHZ', '8K', '4K', '2K', '1K', 'RECEIVER', 'WIRELESS', 'DONGLE', 'USB', 'KEYBOARD', 'MOUSE'}
+
+
+def q_rongyuan(h, pid):
+    """[00 F7] -> [00][ok][% clavier][% souris][clavier absent][souris absente]"""
+    for i in range(3):
+        if i:
+            time.sleep(.1)
+        x = _feat(h, [0, 0xF7] + [0] * 63, 65, .02)
+        if len(x) >= 7 and any(x[2:7]):
+            break
+    else:
+        return None
+    vid, prod = h.d['vendor_id'], (h.d.get('product_string') or '').strip()
+    brand = ' '.join(w for w in prod.split() if w.upper() not in RY_WORDS)
+    generic = not prod or 'Receiver' in prod or '2.4G' in prod
+    out = []
+    for sub, kind, lvl, gone in (('kb', 'keyboard', x[2], x[4]), ('ms', 'mouse', x[3], x[5])):
+        if gone:
+            continue
+        if vid == 0x3151 and pid == 0x402D and kind == 'mouse' and 'ATTACK SHARK' in (brand.upper() or 'ATTACK SHARK'):
+            name = 'Attack Shark R3'
+        elif vid == 0x3151 and pid == 0x5038 and kind == 'keyboard':
+            name = 'MonsGeek keyboard'
+        elif generic:
+            name = f'{brand} wireless {kind}' if brand else f'Wireless {kind}'
+        else:
+            name = prod
+        out.append((sub, name, kind, (lvl, False) if 0 < lvl <= 100 else OFF))
+    return out
+
+
 # ---------------------------------------------------------------- table : (famille, type, test sur l'entrée hid.enumerate, requête)
 vp = lambda d: (d['vendor_id'], d['product_id'])
+NAMES = {**{(0x373B, p): (n, 'mouse') for p, n in VXE.items()}, **{(0x0B05, p): v[:2] for p, v in ROG.items()},
+         **{(0x0B05, p): v for p, v in ROG_HS.items()},
+         (0x0DB0, 0x9E22): ('MSI VERSA 300 ELITE WIRELESS', 'mouse'), (0x0DB0, 0x0D3C): ('MSI Clutch GM31 Lightweight Wireless', 'mouse'),
+         (0x0DB0, 0x0D3B): ('MSI Clutch GM31 Lightweight Wireless', 'mouse'), (0x04A5, 0x8005): ('ZOWIE EC-CW', 'mouse'),
+         (0x04A5, 0x8006): ('ZOWIE EC-CW', 'mouse'), (0x3057, 0x1002): ('VAXEE wireless mouse', 'mouse'),
+         (0x3057, 0x2002): ('VAXEE 8K Wireless', 'mouse'), (0x3057, 0x1011): ('ZYGEN NP-01S V2 Wireless', 'mouse'),
+         (0x1915, 0xAE1C): ('Ninjutso Sora V2', 'mouse'), (0x1915, 0xAE11): ('Ninjutso Sora V2', 'mouse'),
+         (0x1E71, 0x2101): ('NZXT Lift Elite', 'mouse'), (0x1E71, 0x2129): ('NZXT Lift Elite', 'mouse')}
 vendor = lambda d: d['usage_page'] >= 0xFF00
 FAMILIES = [
     ('glorious', 'mouse', lambda d: d['vendor_id'] in G83_VIDS and (G83_VIDS[d['vendor_id']] is None or d['product_id'] in G83_VIDS[d['vendor_id']])
@@ -273,24 +542,39 @@ FAMILIES = [
     ('mchose', 'mouse', lambda d: d['vendor_id'] == 0x3837 and d['product_id'] in {0x1014, 0x1016, 0x1018, 0x102C, 0x102D, 0x4028}
                                   and d['usage_page'] in (0xFF01, 0xFF0B), q_mchose),
     ('pulsar', 'mouse', lambda d: d['vendor_id'] == 0x3710 and d['product_id'] in {0x3402, 0x3406, 0x5402, 0x5403, 0x5404} and vendor(d), q_pulsar),
+    ('rog', 'mouse', lambda d: d['vendor_id'] == 0x0B05 and d['product_id'] in ROG and vendor(d), q_rog),
+    ('rog', 'headset', lambda d: d['vendor_id'] == 0x0B05 and d['product_id'] in ROG_HS and d['interface_number'] == 3
+                                 and (d['usage_page'], d['usage']) == (0xFF00, 1), q_rog_hs),
+    ('msi', 'mouse', lambda d: d['vendor_id'] == 0x0DB0 and d['product_id'] in MSI and d['interface_number'] == 1
+                               and (d['usage_page'], d['usage']) == MSI[d['product_id']], q_msi),
+    ('zowie', 'mouse', lambda d: vp(d) in {(0x04A5, 0x8005), (0x04A5, 0x8006)} and (vendor(d) or d['usage_page'] == 0x00FF), q_zowie),
+    ('vaxee', 'mouse', lambda d: vp(d) in {(0x3057, 0x1002), (0x3057, 0x2002), (0x3057, 0x1011)} and (d['usage_page'], d['usage']) == (0xFF05, 1), q_vaxee),
+    ('ninjutso', 'mouse', lambda d: vp(d) in {(0x1915, 0xAE1C), (0x1915, 0xAE11)} and (d['usage_page'], d['usage']) == (0xFFA0, 1), q_sora),
+    ('ninjutso', 'mouse', lambda d: vp(d) in {(0x093A, 0xEB01), (0x093A, 0xE020)} and (d['usage_page'], d['usage']) == (0xFF01, 1), q_ten),
+    ('endgame', 'mouse', lambda d: vp(d) == (0x3367, 0x1970) and (d['usage_page'], d['usage']) == (0xFF01, 2), q_endgame),
+    ('nzxt', 'mouse', lambda d: vp(d) in {(0x1E71, 0x2101), (0x1E71, 0x2129)} and (d['usage_page'], d['usage']) == (0xFFCA, 1), q_nzxt),
+    ('coolermaster', 'mouse', lambda d: vp(d) in {(0x2516, 0x01B7), (0x2516, 0x0169), (0x2516, 0x0167)} and d['interface_number'] == 3
+                                        and d['usage_page'] == 0xFF0A, q_coolermaster),
+    ('rongyuan', 'mouse', lambda d: vp(d) in RONGYUAN and d['interface_number'] == 2 and (d['usage_page'], d['usage']) == (0xFFFF, 2), q_rongyuan),
 ]
 
 
 def scan(hid, log):
-    """[(vid, pid, nom, type, pct|None, en charge, connecté)] pour chaque appareil reconnu d'une des familles."""
+    """[(vid, pid, nom, type, pct|None, en charge, connecté, sous-clé)] pour chaque appareil reconnu d'une des familles."""
     groups = {}
     for d in hid.enumerate():
         for fam in FAMILIES:
             if fam[2](d):
-                groups.setdefault(vp(d), (d, fam, []))[2].append(d['path'])
+                groups.setdefault(vp(d), (d, fam, []))[2].append(d)
                 break
     out = []
-    for (vid, pid), (d, (fam, kind, _, query), paths) in groups.items():
+    for (vid, pid), (d, (fam, kind, _, query), ents) in groups.items():
         res = None
-        for path in paths:                                   # plusieurs collections possibles : la première qui répond
+        for e in ents:                                       # plusieurs collections possibles : la première qui répond
             h = hid.device()
             try:
-                h.open_path(path)
+                h.open_path(e['path'])
+                h.d = e
                 res = query(h, pid)
             except (OSError, ValueError, IndexError):
                 log(f'{fam} {vid:04x}:{pid:04x}')
@@ -301,9 +585,19 @@ def scan(hid, log):
                 break
         if res is None:
             continue
-        name = (VXE.get(pid) if vid == 0x373B else None) or (d['product_string'] or '').strip() or f'{fam.title()} {vid:04x}:{pid:04x}'
-        on = res != OFF
-        out.append((vid, pid, name, kind, res[0] if on else None, res[1] if on else False, on))
+        if not isinstance(res, list):                        # un seul appareil : nom et type du modèle connu, sinon du récepteur
+            name, kd = NAMES.get((vid, pid), ((d['product_string'] or '').strip() or f'{fam.title()} {vid:04x}:{pid:04x}', kind))
+            res = [('', name, kd, res)]
+        for sub, name, kd, b in res:
+            on = b != OFF
+            item = (vid, pid, name, kd, b[0] if on else None, b[1] if on else False, on, sub)
+            twin = next((i for i, o in enumerate(out) if o[0] == vid and o[2] == name and o[7] == sub), None)
+            if twin is None:
+                out.append(item)
+            else:                                            # même modèle en câble et sur son dongle : une seule ligne
+                o = out[twin]
+                best = item if item[4] is not None and o[4] is None else o
+                out[twin] = best[:5] + (o[5] or item[5], o[6] or item[6]) + best[7:]
     return out
 
 
@@ -383,4 +677,71 @@ def self_test():
     assert match(ent(0x373B, 0x1040, 0xFF02)) == ['kysona'] and match(ent(0x373B, 0x1040, 0x0001)) == []   # VXE MAD R 8K
     assert match(ent(0x03F0, 0x06BE, 0xFF00)) == []                                # HyperX Cloud III S : lu ailleurs
     assert match(ent(0x3554, 0xF55D, 0x0001)) == []                                # collection souris standard : jamais
+    # ROG : souris sans numéro de rapport (octets décalés), clavier sur Omni col02, endormi, canal Omni jamais réveillé
+    rog = lambda reply, path=b'x', iface=0: (lambda f: (setattr(f, 'd', dict(path=path, interface_number=iface)), f)[1])(Fake(reply))
+    assert q_rog(rog(lambda b: [[0x12, 7, 0, 0, 80, 0, 0, 0, 0, 1, 0, 0]] if b == [0, 0x12, 7] else []), 0x1A1A) == (80, True)
+    assert q_rog(rog(lambda b: [[0x12, 7, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0]]), 0x18E5) == (75, False)                 # jauge 0-4 x 25
+    assert q_rog(rog(lambda b: [[2, 0x12, 1, 0, 0, 0, 64, 0, 0, 1, 0, 0]] if b[:3] == [2, 0x12, 1] else [], b'hid#vid_0b05&mi_02&col02', 2), 0x1B42) == (64, True)
+    assert q_rog(rog(lambda b: [[3, 0xFF, 0xAA] + [0] * 9], b'..&col03', 2), 0x1AD7) is None                        # pas encore vue réveillée
+    assert q_rog(rog(lambda b: [[0xFF, 0xAA] + [0] * 10]), 0x1A1A) == OFF and q_rog(rog(lambda b: [], iface=1), 0x1A1A) is None
+    hs = lambda pct, chg=0: Fake(lambda b: [[0xCC, 0x12, b[2], 0, 0, chg, pct, 20] + [0] * 56])
+    assert q_rog_hs(hs(70, 1), 0x1B84) == (70, True) and q_rog_hs(hs(0xFE), 0x1B84) == OFF
+    assert q_rog_hs(Fake(lambda b: [[0xCC, 0x12, 0x12, 0, 0, 99, 86, 50] + [0] * 56]), 0x1CAC) == (86, False)
+    assert q_rog_hs(Fake(lambda b: [[0xCC, 0xFF, 0xAA] + [0] * 61]), 0x1B84) == OFF
+    # MSI GM31 : trame poussée réelle (0x56 = 86 %) ; 0 hors charge = endormie
+    gm = lambda b14: Fake(lambda b: [[0x0F, 0x20, 0, 0, 0x23, 5, 0x7A, 0x91, 0, 0, 0, 0, 5, 0x80, b14, 0]])
+    assert q_msi(gm(0x56), 0x0D3C) == (86, False) and q_msi(gm(0xD0), 0x0D3C) == (80, True) and q_msi(gm(0), 0x0D3C) == OFF
+    # ZOWIE EC-CW : 4,0 V 76 % ; pourcentage absent -> courbe de tension ; pas reliée
+    zw = lambda mv, pct: Fake(lambda b: [[mv & 0xFF, mv >> 8, pct] + [0] * 61] if b == [0, 0xA5, 3] else [])
+    assert q_zowie(zw(4000, 76), 0x8006) == (76, False) and q_zowie(zw(3890, 0), 0x8005) == (50, True) and q_zowie(zw(0, 0), 0x8006) == OFF
+    # VAXEE (0-20 -> x5), Ninjutso Sora V2 (0 = pleine, souris pas reliée) et Ten
+    vx2 = Fake(lambda b: [[0x0E, 0xA5, b[2], 0, 1, 15 if b[2] == 0x0B else 1] + [0] * 58])
+    assert q_vaxee(vx2, 0x1002) == (75, True)
+    so = lambda pct, online: Fake(lambda b: [[5, 0x15, 0, 0, 0, 0, 0, 0, 0, pct, 0, 0, online] + [0] * 19])
+    assert q_sora(so(0, 1), 0xAE1C) == (100, False) and q_sora(so(60, 0), 0xAE1C) == OFF and q_sora(so(60, 0), 0xAE11) == (60, False)
+    ten = Fake(lambda b: [[6, b[1], 0, 0, 0, 0, 0, 0, {0x13: 1, 0x12: 42, 0x11: 0}[b[1]]] + [0] * 7])
+    assert q_ten(ten, 0xEB01) == (42, False)
+    # Endgame Gear : occupé puis 58 %, modèle OP1w 4k v2 ; endormie
+    eg = iter([[0xA1, 3] + [0] * 62, [0xA1, 1] + [0] * 14 + [58] + [0] * 47, [0xA1, 1] + [0] * 14 + [0x67, 0x33, 0x84, 0x19] + [0] * 44])
+    fe = Fake(lambda b: [])
+    fe.get_feature_report = lambda rid, n: next(eg)
+    assert q_endgame(fe, 0x1970) == [('', 'Endgame Gear OP1w 4k v2', 'mouse', (58, False))]
+    fe.get_feature_report = lambda rid, n: [0xA1, 0x08] + [0] * 62
+    assert q_endgame(fe, 0x1970) == OFF
+    # NZXT : accusé E5 ignoré, puis 0x47 = 71 % en charge ; Cooler Master MM712 sur le dongle commun
+    nz = [0x4E, 0x02, 0x97] + [0] * 14 + [71, 0, 0, 0, 0, 1] + [0] * 41
+    assert q_nzxt(Fake(lambda b: [[0x4E, 0xE5] + [0] * 62, nz]), 0x2101) == (71, True)
+    cm = [0x47, 0x81, 0x50] + [0] * 7 + [88, 0, 1] + [0] * 19
+    assert q_coolermaster(Fake(lambda b: [cm]), 0x01B7) == [('', 'Cooler Master MM712', 'mouse', (88, False))]
+    # Rongyuan : clavier absent, souris 64 % ; nom tiré du récepteur
+    ry = Fake(lambda b: [[0, 1, 0, 64, 1, 0, 0] + [0] * 58])
+    ry.d = dict(vendor_id=0x3151, product_string='AJAZZ 2.4G 8K Receiver')
+    assert q_rongyuan(ry, 0x5007) == [('ms', 'AJAZZ wireless mouse', 'mouse', (64, False))]
+    ry.d = dict(vendor_id=0x3151, product_string='2.4G Receiver')
+    ry.reply = lambda b: [[0, 1, 90, 30, 0, 0, 0] + [0] * 58]
+    assert [o[1] for o in q_rongyuan(ry, 0x402D)] == ['Wireless keyboard', 'Attack Shark R3']
+    # bout en bout : la liste HID du récepteur VXE MAD R+ 8K du cousin (rapport 0.3.1) ; seule la page FF02 accepte le rapport 08
+    cousin = [dict(vendor_id=0x373B, product_id=0x1040, interface_number=i, usage_page=up, usage=1, path=b'%d-%04x' % (i, up),
+                   product_string='Compx MAD 8K DONGLE')
+              for i, up in [(0, 0x0001), (1, 0xFF02), (1, 0xFF03), (1, 0xFF04), (1, 0xFF05), (1, 0xFF06), (1, 0x0001), (1, 0x000C), (2, 0x0001)]]
+    cousin.append(dict(cousin[1], product_id=0x103F, path=b'cable'))                                          # + la même souris en câble
+    class FakeHid:
+        @staticmethod
+        def enumerate():
+            return cousin
+        class device(Fake):
+            def __init__(self):
+                super().__init__(lambda b: [])
+            def open_path(self, path):
+                self.path = path
+            def close(self):
+                pass
+            def write(self, b):
+                if self.path not in (b'1-ff02', b'cable'):
+                    raise OSError('write error')            # collection sans rapport de sortie 08
+                x = [8, 4, 0, 0, 0, 2, 90 if self.path == b'1-ff02' else 0, 0, 0x0F if self.path == b'1-ff02' else 0, 0xC6 if self.path == b'1-ff02' else 0, 0, 0, 0, 0, 0, 0]
+                self.queue.append(x + [(0x55 - sum(x)) & 0xFF])
+    logs = []
+    assert scan(FakeHid, logs.append) == [(0x373B, 0x1040, 'VXE MAD R', 'mouse', 90, False, True, '')], scan(FakeHid, logs.append)
+    assert logs.count('kysona 373b:1040') == 0                                    # FF02 répond avant les autres collections
     print('vendors ok')

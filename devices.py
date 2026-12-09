@@ -494,8 +494,11 @@ CORSAIR = 0x1B1C
 RECEIVER_SUFFIX = re.compile(r'\s*(gaming\s+)?(receiver|dongle)$', re.I)
 
 
-def parse_bragi(r, target):
-    """Valeur (uint32) d'une réponse GET ; None si ce n'est pas la réponse attendue ou si l'appareil refuse."""
+def parse_bragi(r, target, numbered=True):
+    """Valeur (uint32) d'une réponse GET ; None si ce n'est pas la réponse attendue ou si l'appareil refuse.
+    numbered=False : claviers et souris (K65 PLUS…), même réponse sans le numéro de rapport en tête."""
+    if not numbered and r:
+        r = [0x01] + list(r)
     if not r or len(r) < 8 or r[0] != 0x01 or r[1] != (0x00 if target == 0x08 else 0x01) or r[2] != 0x02:
         return None
     return int.from_bytes(bytes(r[4:8]), 'little') if r[3] == 0x00 else False   # False : réponse, mais propriété refusée
@@ -504,27 +507,33 @@ def parse_bragi(r, target):
 _bragi_last = [None]   # dernière réponse brute, pour le rapport de diagnostic quand rien n'est lisible
 
 
-def _bragi_get(h, target, prop, timeout=300):
+def _bragi_get(h, target, prop, timeout=300, numbered=True):
     for _ in range(32):                              # vide les rapports en attente (notifications)
         if not h.read(64, 1):                        # 1 ms : read(…, 0) attendrait indéfiniment
             break
-    h.write(bytes([0x02, target, 0x02, prop]).ljust(64, b'\0'))
+    h.write(bytes([0x02, target, 0x02, prop]).ljust(64, b'\0') if numbered else bytes([0x00, target, 0x02, prop]).ljust(65, b'\0'))
     for _ in range(8):
         r = h.read(64, timeout)
         if r:
             _bragi_last[0] = bytes(r[:12]).hex(' ')
-        v = parse_bragi(r, target)
+        v = parse_bragi(r, target, numbered)
         if v is not None:
             return v
     return None
 
 
-def corsair_battery(h):
-    """(pct, en charge) ou None si le casque est éteint. Cible 0x09 = casque derrière le récepteur, 0x08 = filaire."""
-    for target in (0x09, 0x08):
-        level = _bragi_get(h, target, 0x0F)          # batterie en dixièmes de %
-        if level is not None and level is not False and level <= 1000:
-            return level // 10, _bragi_get(h, target, 0x10) == 1   # état de charge : 1 = en charge
+def corsair_battery(h, numbered_first=True):
+    """(pct, en charge) ou None si l'appareil est éteint. Cible 0x09 = appareil derrière le récepteur, 0x08 = filaire.
+    Les casques parlent avec un numéro de rapport (02), les claviers et souris sans (00) : la forme habituelle d'abord,
+    l'autre seulement si l'appareil a répondu quelque chose d'illisible (un appareil muet ne coûte qu'un essai)."""
+    for numbered in (numbered_first, not numbered_first):
+        _bragi_last[0] = None
+        for target in (0x09, 0x08):
+            level = _bragi_get(h, target, 0x0F, numbered=numbered)   # batterie en dixièmes de %
+            if level is not None and level is not False and level <= 1000:
+                return level // 10, _bragi_get(h, target, 0x10, numbered=numbered) == 1   # état de charge : 1 = en charge
+        if _bragi_last[0] is None:
+            break
     return None
 
 
@@ -565,11 +574,12 @@ def read_corsair():
     out = []
     for pid, (name, tries) in corsair_candidates(hid.enumerate(CORSAIR)).items():
         b, answered = None, False
+        kind_ = 'headset' if HEADSET_WORDS.search(name) else 'keyboard' if re.search(r'keyboard|k\d{2}', name, re.I) else 'mouse'
         for kind, path in tries:
             h = hid.device()
             try:
                 h.open_path(path)
-                b = corsair_battery(h) if kind == 'bragi' else corsair_void_battery(h)
+                b = corsair_battery(h, kind_ == 'headset') if kind == 'bragi' else corsair_void_battery(h)
                 answered = True
             except OSError:
                 LOG.append(f'corsair {pid:04x} {kind}: {sys.exc_info()[1]!r}')
@@ -583,10 +593,23 @@ def read_corsair():
             _bragi_last[0] = None
         if not answered:
             continue
-        kind = 'headset' if HEADSET_WORDS.search(name) else 'keyboard' if re.search(r'keyboard|k\d{2}', name, re.I) else 'mouse'
-        out.append(dev(f'corsair:{pid:04x}', kind, RECEIVER_SUFFIX.sub('', name) or 'Corsair', '@wireless',
+        out.append(dev(f'corsair:{pid:04x}', kind_, RECEIVER_SUFFIX.sub('', name) or 'Corsair', '@wireless',
                        b[0] if b else None, b[1] if b else False, on=b is not None, usb=(CORSAIR, pid)))
-    return out
+    return corsair_merge(out)
+
+
+def corsair_merge(devs):
+    """Récepteur et câble du même appareil (« K65 PLUS Wireless » et « CORSAIR K65 PLUS WIRELESS Keyboard ») : une seule ligne,
+    celle qui a la batterie."""
+    out = {}
+    for d in devs:
+        key = re.sub(r'corsair|keyboard|mouse|receiver|dongle|gaming|\W', '', d['name'].lower())
+        o = out.get(key)
+        if o is None or o['pct'] is None and d['pct'] is not None:
+            out[key] = dict(d, chg=d['chg'] or bool(o and o['chg']))
+        else:
+            o['chg'] = o['chg'] or d['chg']
+    return list(out.values())
 
 # ---------------------------------------------------------------- tout appareil HID qui annonce sa batterie (usages standard)
 # Generic Device Controls / Battery Strength (0x06:0x20), Battery System / AbsoluteStateOfCharge (0x85:0x65) : lus dans le
@@ -1173,8 +1196,8 @@ def read_razer():
 
 # ---------------------------------------------------------------- marques de niche (vendors.py)
 def read_vendors():
-    return [dev(f'v:{vid:04x}:{pid:04x}', kind, name, '@24ghz', pct, chg, on=on, usb=(vid, pid))
-            for vid, pid, name, kind, pct, chg, on in vendors.scan(hid, lambda m: LOG.append(m))]
+    return [dev(f'v:{vid:04x}:{pid:04x}' + (f':{sub}' if sub else ''), kind, name, '@24ghz', pct, chg, on=on, usb=(vid, pid))
+            for vid, pid, name, kind, pct, chg, on, sub in vendors.scan(hid, lambda m: LOG.append(m))]
 
 
 # ---------------------------------------------------------------- tout
@@ -1356,6 +1379,20 @@ def self_test():
     assert corsair_battery(f) == (76, True) and f.sent[0][:5] == bytes([0x02, 0x09, 0x02, 0x0F, 0x00]) and len(f.sent[0]) == 64
     assert corsair_battery(FakeBragi({(0x08, 0x0F): reply(8, 1000), (0x08, 0x10): reply(8, 2)})) == (100, False)   # filaire
     assert corsair_battery(FakeBragi({})) is None                       # récepteur seul, casque éteint
+    # K65 PLUS : sans numéro de rapport ; réponses d'erreur du cousin (00 02 03) à la forme casque, puis 87 % en charge
+    class FakeK65(FakeBragi):
+        def write(s, b):
+            s.sent.append(bytes(b))
+            v = {0x0F: 870, 0x10: 1}[b[3]] if b[1] == 0x09 else None
+            s.queue.append([0x00, 0x02, 0x03] + [0] * 61 if b[0] == 0x02 else [0x01, 0x02, 0x00] + list(v.to_bytes(4, 'little')) + [0] * 57 if v else [])
+    f = FakeK65({})
+    assert corsair_battery(f) == (87, True) and f.sent[-1][:4] == bytes([0, 9, 2, 0x10]) and len(f.sent[-1]) == 65
+    f = FakeK65({})
+    assert corsair_battery(f, numbered_first=False) == (87, True) and all(x[0] == 0 for x in f.sent)   # clavier : forme 00 d'abord
+    k65 = [dev('corsair:2b07', 'keyboard', 'K65 PLUS Wireless', '@wireless', None, False, on=False),
+           dev('corsair:2b11', 'keyboard', 'CORSAIR K65 PLUS WIRELESS Keyboard', '@wireless', 80, True)]
+    m = corsair_merge(k65)
+    assert len(m) == 1 and m[0]['pct'] == 80 and m[0]['chg'] and m[0]['k'] == 'corsair:2b11'
     assert cal_expect(True, 'begin', 'center') == {0x83: bytes.fromhex('83010101')}
     assert cal_expect(True, 'end', 'range') == {0x83: bytes.fromhex('83010202')}
     assert cal_expect(False, 'sample', 'center') == {0x91: bytes.fromhex('91010101'), 0x92: bytes.fromhex('920101ff')}

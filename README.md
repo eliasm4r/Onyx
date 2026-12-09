@@ -119,7 +119,7 @@ settings, then quits; delete `Onyx.exe` afterwards.
 | Nintendo Switch Pro Controller, Joy-Con | USB, Bluetooth | 5 steps | yes |
 | HyperX Cloud III S Wireless | 2.4 GHz dongle | exact | yes |
 | SteelSeries, Logitech G, Corsair, Roccat… headsets | 2.4 GHz dongle, via [HeadsetControl](https://github.com/Sapd/HeadsetControl) | exact | yes |
-| Corsair wireless headsets, mice, keyboards (HS80, Virtuoso, Dark Core…) | Slipstream / 2.4 GHz receiver | exact | yes |
+| Corsair wireless headsets, mice, keyboards (HS80, Virtuoso, Dark Core, K65 PLUS…) | Slipstream / 2.4 GHz receiver | exact | yes |
 | Any USB or wireless device that reports its battery the standard HID way | USB, 2.4 GHz | exact | no |
 | Other wireless headsets | 2.4 GHz dongle | shown by name, battery not readable | — |
 | Logitech wireless mice, keyboards and G headsets (G733, G435…) | Lightspeed / Unifying receiver (HID++ 2.0) | exact (headsets: from the battery voltage) | yes |
@@ -128,7 +128,16 @@ settings, then quits; delete `Onyx.exe` afterwards.
 | Razer BlackShark V2 HyperSpeed | 2.4 GHz dongle, USB cable | exact | yes |
 | Glorious Model O / D wireless, Lamzu, WLMouse, Hitscan | 2.4 GHz, USB | exact | yes |
 | HyperX Pulsefire Haste, Haste 2, Haste 2 Core / Mini, Dart | 2.4 GHz, USB | exact | yes |
-| Redragon, VXE / ATK R1, Attack Shark R11, Pulsar XS-1, G-Wolves, HECATE (Compx receivers) | 2.4 GHz | exact | yes |
+| Redragon, VXE / ATK R1, VXE MAD R / MAD R+, Attack Shark R11, Pulsar XS-1, G-Wolves, HECATE (Compx receivers) | 2.4 GHz | exact | yes |
+| ASUS ROG wireless mice (Keris, Harpe, Gladius, Chakram…), keyboards (Azoth, Falchion, Strix Scope), Pelta / Delta II headsets, Cetra Open | 2.4 GHz, Omni / SpeedNova receiver, USB | exact | yes |
+| Attack Shark, Ajazz, MonsGeek, Akko and other mice and keyboards on Rongyuan receivers | 2.4 GHz | exact | no |
+| MSI VERSA 300 ELITE, Clutch GM31 | 2.4 GHz, USB | exact | yes |
+| BenQ ZOWIE EC-CW | 2.4 GHz, USB | exact | yes |
+| VAXEE 4K / 8K, ZYGEN NP-01S V2 | 2.4 GHz, USB | 5 % steps | yes |
+| Ninjutso Sora V2, Ten / Ten Air | 2.4 GHz, USB | exact | yes |
+| Endgame Gear OP1w 4k, XM2w 4k | 4K dongle | exact | no |
+| NZXT Lift Elite | 2.4 GHz, USB | exact | yes |
+| Cooler Master MM712, MM731 | 2.4 GHz, USB | exact | yes |
 | VXE R1 NearLink | NearLink dongle, USB | exact | yes |
 | Pulsar X2 V3, X3, Feinmann F01 | 2.4 GHz, USB | exact | — |
 | Finalmouse UltralightX, Starlight X | 2.4 GHz | exact | yes |

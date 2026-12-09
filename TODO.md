@@ -86,7 +86,11 @@
 - [ ] « Envoyer le rapport » (clic droit + Préférences) : ouvre une issue GitHub pré-remplie avec le rapport (rien n'est envoyé sans que la personne clique sur Créer)
 
 ## 8. Cousin : clavier Corsair K65 PLUS Wireless + souris Compx (rapport 0.3.1 du 2026-12-09)
-- [ ] **Clavier en double** : le récepteur (`1b1c:2b07`) et le clavier branché en câble (`1b1c:2b11`) donnent deux lignes (« K65 PLUS Wireless » et « CORSAIR K65 PLUS WIRELESS Keyboard »). Fusionner par nom (sans Corsair / Keyboard / Receiver) : garder celle qui a la batterie, sinon celle en câble ; liaison « USB » en câble, pas « Sans fil »
-- [ ] **Aucune batterie, « Déconnecté »** : Onyx parle Bragi comme aux casques (`02 cible 02 0f`, rapport n°2, réponse attendue `01 …`). Le K65 PLUS n'a pas de numéro de rapport : d'après OpenLinkHub (`k65plusWdongle.go`, `k65plusWU.go`) il faut écrire `00 09 02 0f` au récepteur (clavier = point 0x09) ou `00 08 02 0f` au clavier en câble, et la batterie est en dixièmes de % aux octets 3-4 de la réponse ; charge : `02 10`. Ses réponses dans le rapport (`00 02 03 …`) collent avec ce format. Ajouter cette variante sans casser les casques
-- [ ] Un appareil qui répond mais sans batterie lisible ne doit pas s'afficher « Déconnecté »
+- [x] **Clavier en double** : récepteur `2b07` et câble `2b11` fusionnés par nom (sans Corsair / Keyboard / Receiver), la ligne avec batterie gagne
+- [x] **K65 PLUS sans batterie** : Bragi sans numéro de rapport (`00 09 02 0f`, 65 octets) ajouté ; claviers et souris l'essaient d'abord, l'autre forme seulement si l'appareil a répondu. Testé sur ses réponses d'erreur `00 02 03` — **à confirmer chez le cousin** (et `open failed` sur `2b11` en câble reste inexpliqué)
+- [x] Un appareil qui répond mais sans batterie lisible ne doit pas s'afficher « Déconnecté » (en pratique : fusion, la ligne lisible gagne)
 - [x] **Souris VXE MAD R+** (`373b:1040`, 8K) : protocole de madr (dkbednarczyk/madr) = la trame Kysona 17 octets déjà gérée (`08 04`, % octet 6, charge octet 7). Ajoutés : MAD R 8K `1040`, 1K `104D`, câble `103F`, R1 SE `10C9` ; sans la commande 03, endormie = tension nulle ; nom « VXE MAD R ». Testé sur une réponse réelle — **à confirmer chez le cousin**
+
+## 9. Plus d'appareils de niche (2026-12-09)
+- [x] Lot 1 : ASUS ROG (souris, claviers, Omni / SpeedNova, Pelta, Delta II, Cetra Open), MSI VERSA 300 ELITE / GM31, ZOWIE EC-CW, VAXEE, Ninjutso Sora V2 / Ten, Endgame Gear 4k, NZXT Lift Elite, Cooler Master MM712 / MM731, récepteurs Rongyuan (Attack Shark, Ajazz, MonsGeek, Akko… 80 récepteurs) ; câble + dongle du même modèle = une ligne
+- [ ] Lot 2 à regarder : VGN / VXE (HUB), Areson Redragon M913 / M915, Fantech XD5, ZOWIE DW / U2 (tension), Rapoo VT (rapports passifs), Turtle Beach Stealth 700 Gen 3, Audeze Maxwell, Razer BlackShark V3 / V2 Pro, Sony INZONE, Jabra, Keychron claviers, NuPhy, Wobkey, MCHOSE claviers / casques, 8BitDo, GameSir, Flydigi
