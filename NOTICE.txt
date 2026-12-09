@@ -12,3 +12,4 @@ Third-party material bundled with Onyx
 HeadsetControl (GPL-3.0, https://github.com/Sapd/HeadsetControl), see bin/HEADSETCONTROL-LICENSE.txt
 three.js (MIT, Copyright 2010-2023 Three.js Authors)
 Inter font (SIL Open Font License 1.1, https://rsms.me/inter/)
+Sora font, website only (SIL Open Font License 1.1, Copyright 2019 The Sora Project Authors), see docs/fonts/Sora-OFL.txt

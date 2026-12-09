@@ -66,6 +66,7 @@
     power_off(k) { const d = devs.find(x => x.k === k); if (d) { d.on = false; push(); } return true; },
     headset() { return true; },
     report() { toast(T('n_report')); },
+    send_report() { window.open('https://github.com/eliasm4r/Onyx/issues/new', '_blank', 'noopener'); },
     uninstall() { toast(L.nodemo); },
     install_update() { return false; },
     fit(_w, h) { frame.style.height = Math.round(h / devicePixelRatio) + 'px'; },
@@ -129,6 +130,7 @@
       item(T('m_autostart'), () => { st.autostart = !st.autostart; pushState(); }, {on: st.autostart}),
       document.createElement('hr'),
       item(T('m_report'), () => api.report()),
+      item(T('m_send_report'), () => api.send_report()),
       item(T('m_uninstall'), () => api.uninstall()),
       item(T('m_quit'), () => { hide(); quit = true; tray.classList.add('gone'); $('quit').classList.add('show'); }));
     const r = desk.getBoundingClientRect();

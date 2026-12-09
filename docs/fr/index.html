@@ -17,10 +17,9 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Onyx · toutes tes batteries dans la barre des tâches">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="preload" href="../fonts/sora.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+@font-face{font-family:'Sora';font-weight:500 800;font-display:swap;src:url("../fonts/sora.woff2") format('woff2')}  /* hébergée ici : rien n'est demandé à Google */
 /* Onyx : noir onyx poli, texte argent, une seule couleur vive, le vert d'une batterie pleine. */
 :root{
   color-scheme:dark;
@@ -415,7 +414,9 @@ footer .wrap{display:grid;gap:14px}
 })();
 // Recherche de compatibilité : chaque mot tapé doit apparaître (espaces et tirets ignorés : « g pro » trouve « G Pro »).
 (function () {
-  const DATA = [["PlayStation DualSense, DualSense Edge", "USB, Bluetooth"], ["PlayStation DualShock 4", "USB, Bluetooth, Sony wireless adapter"], ["Xbox controllers", "Xbox Wireless, Bluetooth (Windows.Gaming.Input)"], ["Nintendo Switch Pro Controller, Joy-Con", "USB, Bluetooth"], ["HyperX Cloud III S Wireless", "2.4 GHz dongle"], ["SteelSeries, Logitech G, Corsair, Roccat… headsets", "2.4 GHz dongle, via HeadsetControl"], ["Corsair wireless headsets, mice, keyboards (HS80, Virtuoso, Dark Core…)", "Slipstream / 2.4 GHz receiver"], ["Any USB or wireless device that reports its battery the standard HID way", "USB, 2.4 GHz"], ["Other wireless headsets", "2.4 GHz dongle"], ["Logitech wireless mice, keyboards and G headsets (G733, G435…)", "Lightspeed / Unifying receiver (HID++ 2.0)"], ["SteelSeries Aerox 3 / 5 / 9 Wireless, Prime Wireless, Prime Mini Wireless, Rival 3 Wireless, Rival 650", "2.4 GHz, USB"], ["Razer wireless mice, keyboards, headsets", "HyperSpeed dongle"], ["Razer BlackShark V2 HyperSpeed", "2.4 GHz dongle, USB cable"], ["Glorious Model O / D wireless, Lamzu, WLMouse, Hitscan", "2.4 GHz, USB"], ["HyperX Pulsefire Haste, Haste 2, Haste 2 Core / Mini, Dart", "2.4 GHz, USB"], ["Redragon, VXE / ATK R1, Attack Shark R11, Pulsar XS-1, G-Wolves, HECATE (Compx receivers)", "2.4 GHz"], ["VXE R1 NearLink", "NearLink dongle, USB"], ["Pulsar X2 V3, X3, Feinmann F01", "2.4 GHz, USB"], ["Finalmouse UltralightX, Starlight X", "2.4 GHz"], ["Keychron mice (Ultra-Link 8K, M5, M6, G6 HE, Nape Pro)", "2.4 GHz, USB"], ["MCHOSE V3 mice, K7", "2.4 GHz, USB"], ["Darmoshark M3S Pro, WAIZOWL OGM", "2.4 GHz"], ["AULA F75 and other keyboards on the Compx 2.4 GHz receiver", "2.4 GHz"], ["Bluetooth headsets, earbuds, mice, keyboards", "battery reported by Windows"], ["HyperX Cloud Alpha Wireless, Cloud Flight, Cloud Stinger Wireless (HeadsetControl)", "2.4 GHz dongle"], ["8BitDo, GameSir, PowerA, Nacon controllers", "Bluetooth, 2.4 GHz (Windows.Gaming.Input)"], ["Logitech G Pro X 2, G Pro Wireless, G502 X, G305, MX Master, MX Anywhere", "Lightspeed / Bolt / Unifying receiver"]];
+  // liste tirée du tableau « Supported devices » du README au déploiement (.github/compat.py)
+  let DATA = [];
+  fetch("../compat.json").then(r => r.ok ? r.json() : []).then(d => { DATA = d; if (document.activeElement === q) show(); }).catch(() => {});
   const FR = document.documentElement.lang === "fr";
   const q = document.getElementById("q"), out = document.getElementById("qres");
   const norm = x => x.toLowerCase().replace(/[\s\-_/]+/g, "");
@@ -429,6 +430,8 @@ footer .wrap{display:grid;gap:14px}
     const whole = norm(v);                       // l'expression entière d'abord (« g pro » = G Pro), sinon chaque mot
     let hits = DATA.filter(([f]) => norm(f).includes(whole));
     if (!hits.length) hits = DATA.filter(([f]) => words.every(w => norm(f).includes(w)));
+    const named = v.split(/\s+/).filter(w => !ALIAS[w.toLowerCase()]).map(norm).filter(Boolean);   // « souris vaxee » : la marque suffit
+    if (!hits.length && named.length) hits = DATA.filter(([f]) => named.every(w => norm(f).includes(w)));
     hits = hits.slice(0, 5);
     out.innerHTML = hits.length ? hits.map(([f, c]) => `<li><span>${esc(f)}</span><small>${esc(c)}</small></li>`).join("")
       : `<li class="none">${FR ? "Pas encore dans la liste." : "Not in the list yet."} <a href="https://github.com/eliasm4r/Onyx/issues">${FR ? "Envoie son rapport de diagnostic" : "Send its diagnostic report"}</a>${FR ? " pour qu'il soit ajouté." : " and it can be added."}</li>`;

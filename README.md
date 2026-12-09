@@ -122,7 +122,7 @@ settings, then quits; delete `Onyx.exe` afterwards.
 | Corsair wireless headsets, mice, keyboards (HS80, Virtuoso, Dark Core, K65 PLUS…) | Slipstream / 2.4 GHz receiver | exact | yes |
 | Any USB or wireless device that reports its battery the standard HID way | USB, 2.4 GHz | exact | no |
 | Other wireless headsets | 2.4 GHz dongle | shown by name, battery not readable | — |
-| Logitech wireless mice, keyboards and G headsets (G733, G435…) | Lightspeed / Unifying receiver (HID++ 2.0) | exact (headsets: from the battery voltage) | yes |
+| Logitech wireless mice, keyboards and G headsets (G Pro X 2, G Pro Wireless, G502 X, G305, MX Master, MX Anywhere, G733, G435…) | Lightspeed / Bolt / Unifying receiver (HID++ 2.0) | exact (headsets: from the battery voltage) | yes |
 | SteelSeries Aerox 3 / 5 / 9 Wireless, Prime Wireless, Prime Mini Wireless, Rival 3 Wireless, Rival 650 | 2.4 GHz, USB | 5 % steps (Aerox, Prime), exact (Rival) | yes |
 | Razer wireless mice, keyboards, headsets | HyperSpeed dongle | exact | yes |
 | Razer BlackShark V2 HyperSpeed | 2.4 GHz dongle, USB cable | exact | yes |
@@ -145,6 +145,8 @@ settings, then quits; delete `Onyx.exe` afterwards.
 | MCHOSE V3 mice, K7 | 2.4 GHz, USB | exact | yes |
 | Darmoshark M3S Pro, WAIZOWL OGM | 2.4 GHz | exact | no |
 | AULA F75 and other keyboards on the Compx 2.4 GHz receiver | 2.4 GHz | exact | no |
+| HyperX Cloud Alpha Wireless, Cloud Flight, Cloud Stinger Wireless | 2.4 GHz dongle, via HeadsetControl | exact | yes |
+| 8BitDo, GameSir, PowerA, Nacon controllers | Bluetooth, 2.4 GHz (Windows.Gaming.Input) | exact | yes |
 | Bluetooth headsets, earbuds, mice, keyboards | battery reported by Windows | exact | no |
 
 Devices seen once stay in the list, greyed out, after they are turned off.

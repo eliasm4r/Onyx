@@ -1,12 +1,13 @@
 """Onyx : batteries des manettes, casques, souris… dans la barre des tâches. Clic sur l'icône = panneau 3D (ui/panel.html).
 Les appareils sont relus toutes les 5 s (2 s panneau ouvert) ; le reste du temps tout dort."""
-import ctypes, faulthandler, hashlib, json, os, platform, shutil, subprocess, sys, tempfile, threading, time, traceback, urllib.request, uuid, winreg
+import ctypes, faulthandler, hashlib, json, os, platform, re, shutil, subprocess, sys, tempfile, threading, time, traceback, urllib.request, uuid, winreg
 from ctypes import wintypes
+import urllib.parse
 import pystray, webview
 import devices as D
 from PIL import Image, ImageDraw, ImageFont
 
-VERSION, REPO = '0.3.1', 'eliasm4r/Onyx'
+VERSION, REPO = '0.3.2', 'eliasm4r/Onyx'
 POLL_S, POLL_OPEN_S = 5, 2                           # relecture : panneau fermé / ouvert (lecture HID ~quelques ms)
 LOW = (255, 77, 125)
 WIDTH = 320                                          # largeur du panneau en px CSS
@@ -243,6 +244,8 @@ STARTED = time.time()
 
 def log(msg):
     """Une ligne horodatée dans onyx.log (gardé court) : survit à la fermeture, pour savoir pourquoi Onyx s'est arrêté."""
+    if settings.get('_gone'):                        # désinstallé : ne recrée pas le dossier
+        return
     try:
         os.makedirs(os.path.dirname(LOGFILE), exist_ok=True)
         old = open(LOGFILE, encoding='utf-8', errors='replace').read().splitlines()[-199:] if os.path.exists(LOGFILE) else []
@@ -271,6 +274,23 @@ def start_crash_guard():
     sys.excepthook = lambda t, v, tb: log('fatal error: ' + ''.join(traceback.format_exception(t, v, tb))[-600:])
     if getattr(sys, 'frozen', False):
         ctypes.windll.kernel32.RegisterApplicationRestart('--startup', 4 | 8)   # crash ou gel ; pas après une mise à jour Windows
+
+
+def stop_crash_guard():
+    faulthandler.disable()
+    fh = globals().get('_crash_fh')
+    if fh:
+        fh.close()
+
+
+def crashed():
+    """Le lancement précédent s'est arrêté sur une erreur (pile dans crash.log ou erreur fatale dans onyx.log),
+    pas sur Quitter ni un arrêt de Windows."""
+    try:
+        crash = open(CRASHFILE, encoding='utf-8', errors='replace').read().split('\n--- ')[-1].strip().splitlines()[1:]
+    except OSError:
+        crash = []
+    return bool(crash) or 'fatal error' in '\n'.join(log_tail(200)).rsplit(' start ', 1)[-1]
 
 
 def log_tail(n=15):
@@ -422,13 +442,19 @@ def load_settings():
     return s
 
 
+SAVE_LOCK = threading.Lock()
+
+
 def save_settings():
+    """Appelé par la boucle et par le panneau (un fil par appel) : une écriture à la fois, sinon le fichier se corrompt."""
     if IS_DEMO or not settings or settings.get('_gone'):
         return
-    os.makedirs(os.path.dirname(SETTINGS), exist_ok=True)
-    with open(SETTINGS + '.tmp', 'w', encoding='utf-8') as f:
-        json.dump(settings, f)
-    os.replace(SETTINGS + '.tmp', SETTINGS)          # écriture atomique : jamais de fichier à moitié écrit
+    with SAVE_LOCK:
+        data = json.dumps(settings)                  # dumps (C, d'un bloc) : pas de dict modifié en cours d'écriture
+        os.makedirs(os.path.dirname(SETTINGS), exist_ok=True)
+        with open(SETTINGS + '.tmp', 'w', encoding='utf-8') as f:
+            f.write(data)
+        os.replace(SETTINGS + '.tmp', SETTINGS)      # écriture atomique : jamais de fichier à moitié écrit
 
 
 def ensure_webview2():
@@ -465,6 +491,7 @@ def uninstall():
         except OSError:
             pass
         settings['_gone'] = True                     # plus aucune écriture
+        stop_crash_guard()                           # crash.log ouvert = impossible à effacer
         shutil.rmtree(os.path.dirname(SETTINGS), ignore_errors=True)
     u32.MessageBoxW(None, T('n_uninstalled'), APP, 0x40 | 0x40000)
     quit_app()
@@ -490,7 +517,17 @@ def report(devs):
         crash = []
     if crash:
         lines += ['', '[crash]'] + crash[-40:]
-    return '\n'.join(lines)
+    return anon('\n'.join(lines))
+
+
+def anon(text):
+    """Rapport public : adresses MAC, numéros de série, identifiants Bluetooth et nom d'utilisateur Windows masqués.
+    Un même identifiant donne toujours le même code court : le rapport reste lisible (deux manettes = deux codes)."""
+    code = lambda m: 'id-' + hashlib.sha256(re.sub(r'[:-]', '', m.group().lower()).encode()).hexdigest()[:6]
+    text = re.sub(r'\b(?:[0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}\b', code, text)
+    text = re.sub(r'\b[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}\b', code, text)
+    text = re.sub(r'\b[0-9a-fA-F]{12,}\b', code, text)
+    return re.sub(r'(?i)(\\users\\)[^\\\s]+', r'\1<user>', text)
 
 
 def copy_text(text):
@@ -511,6 +548,21 @@ def copy_text(text):
 def copy_report():
     copy_text(report(panel._devs or []))
     icon.notify(T('n_report'), APP)
+
+
+def issue_url(text, limit=7000):
+    """Page « nouvelle issue » GitHub pré-remplie ; rapport trop long pour l'adresse : il est dans le presse-papiers."""
+    q = lambda body: f'https://github.com/{REPO}/issues/new?' + urllib.parse.urlencode(dict(title=f'Report: Onyx {VERSION}', body=body))
+    url = q(f'<!-- What happened? Which device? -->\n\n\n```\n{text}\n```\n')
+    return url if len(url) <= limit else q('<!-- What happened? Which device? -->\n\n\nReport (paste it here with Ctrl+V):\n\n')
+
+
+def send_report():
+    """Rien n'est envoyé : la page GitHub s'ouvre remplie, la personne relit et clique sur « Create »."""
+    text = report(panel._devs or [])
+    copy_text(text)
+    os.startfile(issue_url(text))
+    icon.notify(T('n_send_report'), APP)
 
 
 # ---------------------------------------------------------------- mises à jour (dernière release GitHub)
@@ -647,7 +699,20 @@ def swap_in(exe, tries=20, wait=.5):
             time.sleep(wait)
 
 
+INSTALL_LOCK = threading.Lock()
+
+
 def install_update(auto=False, progress=None, args=None):
+    """Une seule installation à la fois (bouton du panneau, menu, vérification des 6 h écrivent le même .new)."""
+    if not INSTALL_LOCK.acquire(blocking=False):
+        return True                                  # déjà en cours : elle s'en charge
+    try:
+        return _install_update(auto, progress, args)
+    finally:
+        INSTALL_LOCK.release()
+
+
+def _install_update(auto=False, progress=None, args=None):
     """Télécharge le nouvel Onyx.exe, prend la place de l'ancien (renommé .old, supprimé au prochain lancement) et redémarre."""
     if not update:
         return False
@@ -838,7 +903,10 @@ class Panel:
 
     def pad(self, k, what, value):
         """Lumière (#rrggbb ou None), LEDs joueur (0-4), LED micro : retenus et renvoyés à chaque reconnexion."""
-        if what in ('color', 'player', 'mic'):
+        ok = {'color': value is None or isinstance(value, str) and re.fullmatch(r'#[0-9a-fA-F]{6}', value),
+              'player': value is None or type(value) is int and 0 <= value <= 4,
+              'mic': value is None or isinstance(value, bool)}
+        if ok.get(what):                             # une valeur invalide ferait échouer la boucle à chaque tour
             settings['lights'].setdefault(k, {})[what] = value
             save_settings()
             refresh.set()                            # envoyé par la boucle, qui est seule à parler aux manettes
@@ -869,6 +937,9 @@ class Panel:
 
     def report(self):
         copy_report()
+
+    def send_report(self):
+        send_report()
 
     def uninstall(self):
         uninstall()
@@ -1135,6 +1206,7 @@ def build_menu():
         item(lambda _: T('m_autostart'), lambda: (set_autostart(not autostart_on()), panel.push_state()), checked=autostart_on),
         pystray.Menu.SEPARATOR,
         item(lambda _: T('m_report'), copy_report),
+        item(lambda _: T('m_send_report'), send_report),
         item(lambda _: T('m_uninstall'), lambda: threading.Thread(target=uninstall).start()),
         item(lambda _: T('m_quit'), quit_app))
 
@@ -1143,11 +1215,7 @@ def main():
     global panel, icon, window, settings, MUTEX
     threading.excepthook = lambda a: log('thread error: ' + ''.join(traceback.format_exception(a.exc_type, a.exc_value, a.exc_traceback))[-600:])
     settings = load_settings()
-    if settings.get('version') != VERSION and installed() and newer(VERSION, settings.get('version') or '0'):
-        settings['news'] = True                      # mis à jour (seul ou à la main) : « Quoi de neuf » à la prochaine ouverture
-    settings['version'] = VERSION
-    save_settings()
-    if not IS_DEMO:
+    if not IS_DEMO:                                  # le verrou d'abord : un 2e Onyx n'écrit rien
         for _ in range(50 if '--updated' in sys.argv else 1):   # tout juste installée : l'ancienne version finit de se fermer
             MUTEX = ctypes.windll.kernel32.CreateMutexW(None, False, 'Local\\OnyxBattery')
             if ctypes.windll.kernel32.GetLastError() != 183:
@@ -1157,6 +1225,10 @@ def main():
         else:                                        # ERROR_ALREADY_EXISTS : Onyx tourne déjà
             u32.MessageBoxW(None, T('n_running'), APP, 0x40)
             return
+    if settings.get('version') != VERSION and installed() and newer(VERSION, settings.get('version') or '0'):
+        settings['news'] = True                      # mis à jour (seul ou à la main) : « Quoi de neuf » à la prochaine ouverture
+    settings['version'] = VERSION
+    save_settings()
     panel = Panel()
     if not ensure_webview2():
         return
@@ -1174,6 +1246,8 @@ def main():
     if '--updated' in sys.argv:                      # on vient de se mettre à jour tout seul : on le dit, une fois
         threading.Timer(4, lambda: icon.notify(T('n_updated', v=VERSION), APP)).start()
     if not IS_DEMO:
+        if crashed():                                # le précédent s'est planté : on propose d'envoyer le rapport
+            threading.Timer(5, lambda: icon.notify(T('n_crashed'), APP)).start()
         start_crash_guard()
     log(f'start {VERSION}')
     webview.start(startup_update if panel._updating else poll_loop, http_server=True)
@@ -1304,6 +1378,35 @@ def self_test():
     assert alerts(pad(5), dict(fl), dict(p, notify_critical=False), now=t + 205) == []   # notification désactivée
     assert alerts([dict(k='h', name='Casque', on=True, pct=None, chg=False)], fl, p, now=t) == ['Connecté : Casque']
     assert 'Onyx' in report([dict(k='a', type='ps5', orig='Pad', link='USB', pct=5, chg=False, on=True)])
+    # rapport public : identifiants masqués, toujours le même code pour le même appareil
+    r = anon(r'ps5:a0ab51c0ffee | AA:BB:CC:DD:EE:FF {0b1c2d3e-0000-1111-2222-333344445555} C:\Users\Elias\x.py 054c:0ce6 0x00007ff812345678')
+    assert 'a0ab51c0ffee' not in r and 'AA:BB' not in r and '0b1c2d3e' not in r and 'Elias' not in r, r
+    assert '054c:0ce6' in r and '0x00007ff812345678' in r and anon('a0ab51c0ffee') == anon('A0:AB:51:C0:FF:EE')
+    assert len(issue_url('x')) < 7000 and 'x%0A' in issue_url('x') and len(issue_url('y' * 9000)) < 7000
+    # manette : valeurs invalides refusées (elles feraient échouer la boucle à chaque tour)
+    pnl = Panel()
+    for what, v, ok in (('color', '#12ab34', True), ('color', 'red', False), ('color', None, True), ('player', 3, True),
+                        ('player', 9, False), ('player', True, False), ('mic', True, True), ('mic', 'x', False)):
+        settings['lights'].pop('z', None)
+        pnl.pad('z', what, v)
+        assert ('z' in settings['lights']) == ok, (what, v)
+    # plusieurs fils sauvent en même temps : le fichier reste lisible
+    global SETTINGS
+    real_set, SETTINGS = SETTINGS, os.path.join(tempfile.mkdtemp(), 'settings.json')
+    settings.pop('_gone')
+    try:
+        def hammer(i):
+            for j in range(200):
+                settings['rates'][f'{i}-{j}'] = j
+                save_settings()
+        ts = [threading.Thread(target=hammer, args=(i,)) for i in range(6)]
+        [t.start() for t in ts]
+        [t.join() for t in ts]
+        assert len(json.load(open(SETTINGS, encoding='utf-8'))['rates']) >= 200
+    finally:
+        settings['_gone'] = True
+        shutil.rmtree(os.path.dirname(SETTINGS), ignore_errors=True)
+        SETTINGS = real_set
     # mise à jour : un Onyx.exe.old verrouillé (ancienne version figée) ne bloque plus le remplacement
     d = tempfile.mkdtemp()
     exe = os.path.join(d, 'Onyx.exe')

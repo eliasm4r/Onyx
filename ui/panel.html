@@ -490,7 +490,7 @@ function renderPage(){
                             opt(t('critical_at'), select_('p_critical', [5, 10, 15].map(v => [v, v + ' %']), S.prefs.critical)) : '')).join('') +
       (S.hidden.length ? `<h2>${t('hidden_devices')}</h2>` + S.hidden.map(h =>
         `<div class="opt"><span>${esc(h.name || h.k)}</span><button class="btn small" data-unhide="${esc(h.k)}">${t('show')}</button></div>`).join('') : '') +
-      `<h2>Onyx</h2><button class="btn" id="pReport">${t('copy_report')}</button><button class="btn danger" id="pUninstall">${t('uninstall')}</button>
+      `<h2>Onyx</h2><button class="btn" id="pReport">${t('copy_report')}</button><button class="btn" id="pSend">${t('send_report')}</button><button class="btn danger" id="pUninstall">${t('uninstall')}</button>
        <div class="ver">Onyx ${esc(S.version)}</div>`;
     b.querySelectorAll('.tg:not([data-tray])').forEach(e => e.addEventListener('change', () => api()?.set_pref(e.id.slice(2), e.checked)));
     b.querySelectorAll('[data-tray]').forEach(e => e.addEventListener('change', () => { S.tray = {...S.tray, [e.dataset.tray]: e.checked || undefined}; api()?.set_tray(e.dataset.tray, e.checked); }));
@@ -500,6 +500,7 @@ function renderPage(){
     $('pLang').addEventListener('change', e => api()?.set_lang(e.target.value));
     b.querySelectorAll('[data-unhide]').forEach(e => e.addEventListener('click', () => api()?.unhide(e.dataset.unhide)));
     $('pReport').addEventListener('click', () => api()?.report());
+    $('pSend').addEventListener('click', () => api()?.send_report());
     $('pUninstall').addEventListener('click', () => api()?.uninstall());
     return;
   }

@@ -82,8 +82,8 @@
 - [ ] **Frère : confirmer la 0.3.1** — encore en 0.3.0 à 18:50 (aucune ligne de mise à jour dans son log). Installée à la main pour tester : attendre une ligne `start 0.3.1` dans son onyx.log et plus aucun `0xc0000374` dans crash.log
 
 ## 7. Récupérer les logs à distance
-- [ ] Au lancement après une fermeture inattendue : notification « Onyx s'est fermé tout seul » avec un bouton qui copie le rapport (version, onyx.log, crash.log)
-- [ ] « Envoyer le rapport » (clic droit + Préférences) : ouvre une issue GitHub pré-remplie avec le rapport (rien n'est envoyé sans que la personne clique sur Créer)
+- [x] Au lancement après un plantage (pile dans crash.log ou erreur fatale dans onyx.log ; pas après Quitter ni un arrêt de Windows) : notification « Onyx s'est fermé tout seul… clic droit → Signaler un problème ». Les notifications Windows de pystray n'ont pas de bouton
+- [x] « Signaler un problème sur GitHub » (clic droit + Préférences) : rapport copié et page « nouvelle issue » ouverte, remplie (rapport dans le presse-papiers seulement s'il est trop long pour l'adresse). Rien n'est envoyé sans clic sur Create
 
 ## 8. Cousin : clavier Corsair K65 PLUS Wireless + souris Compx (rapport 0.3.1 du 2026-12-09)
 - [x] **Clavier en double** : récepteur `2b07` et câble `2b11` fusionnés par nom (sans Corsair / Keyboard / Receiver), la ligne avec batterie gagne
@@ -96,4 +96,16 @@
 - [x] Lot 1 : ASUS ROG (souris, claviers, Omni / SpeedNova, Pelta, Delta II, Cetra Open), MSI VERSA 300 ELITE / GM31, ZOWIE EC-CW, VAXEE, Ninjutso Sora V2 / Ten, Endgame Gear 4k, NZXT Lift Elite, Cooler Master MM712 / MM731, récepteurs Rongyuan (Attack Shark, Ajazz, MonsGeek, Akko… 80 récepteurs) ; câble + dongle du même modèle = une ligne
 - [ ] Lot 2 à regarder : VGN / VXE (HUB), Areson Redragon M913 / M915, Fantech XD5, ZOWIE DW / U2 (tension), Rapoo VT (rapports passifs), Turtle Beach Stealth 700 Gen 3, Audeze Maxwell, Razer BlackShark V3 / V2 Pro, Sony INZONE, Jabra, Keychron claviers, NuPhy, Wobkey, MCHOSE claviers / casques, 8BitDo, GameSir, Flydigi
 - [x] Crédits : plus de section dans le README ni de mentions de projets dans le code ; seuls les avis obligatoires (modèles 3D CC BY, HeadsetControl, three.js, Inter) restent dans `NOTICE.txt`, livré avec l'exe
-- [ ] Sortir la 0.3.2 (lot 1 + K65 PLUS + VXE MAD R+) : release, bucket Scoop, manifeste winget
+- [x] Sortir la 0.3.2 (lot 1 + K65 PLUS + VXE MAD R+ + section 10) : release, bucket Scoop, manifestes winget
+
+## 10. Audit complet (2026-12-09)
+Vérifié OK : `--test` passe ; noms d'appareils (chaînes USB, donc non fiables) toujours échappés dans le panneau ; HeadsetControl lancé sans shell ; site + `/fr/` + `/app/` en ligne (200), aucune erreur console en headless ; release 0.3.1 = hash Scoop = `dist/Onyx.exe`.
+- [x] **Réglages perdus (rare)** : `save_settings()` est appelé en même temps par la boucle (`eta` → `rates`) et par les appels du panneau (pywebview lance chaque appel dans son propre fil). Deux écritures dans le même `.tmp` ou un `json.dump` pendant qu'un autre fil modifie le dict → fichier corrompu → au lancement suivant `load_settings` repart de zéro sans rien dire (couleurs, noms, masqués). Fix : un `threading.Lock` autour du dump + replace
+- [x] **Désinstaller laisse `%APPDATA%\Onyx`** : `quit_app()` → `log('quit')` recrée le dossier et `onyx.log` juste après le `rmtree` ; et `crash.log` reste ouvert par faulthandler, donc `rmtree` ne peut pas l'effacer. Fix : `faulthandler.disable()` + fermer `_crash_fh` avant le `rmtree`, et `log()` ne fait rien si `settings['_gone']`
+- [x] Deux mises à jour en même temps (bouton du panneau + menu clic droit) écrivent le même `Onyx.exe.new` : refuser une 2e installation tant qu'une tourne
+- [x] `Panel.pad(k, 'color', v)` accepte n'importe quoi : une valeur qui n'est pas `#rrggbb` fait planter `apply_lights` (`bytes.fromhex`) à chaque tour, le panneau ne se met plus à jour. Valider `#[0-9a-f]{6}` ou `None` côté Python
+- [x] Le 2e Onyx lancé (déjà ouvert) écrit `settings.json` avant de voir le verrou : prendre le verrou avant `save_settings()` dans `main()`
+- [x] Site : la recherche de compatibilité lit maintenant `compat.json`, tiré du tableau « Supported devices » du README à chaque déploiement (`.github/compat.py`) : ajouter un appareil au README suffit. Il n'avait pas le lot 1 (ASUS ROG, MSI, ZOWIE, VAXEE, Ninjutso, Endgame Gear, NZXT, Cooler Master, Rongyuan), ni VXE MAD R / R1 SE, ni Corsair K65 PLUS
+- [x] Site : polices Google Fonts (Sora) chargées depuis Google = IP des visiteurs envoyée à Google (RGPD) ; hébergée dans `docs/fonts/` (licence OFL jointe, NOTICE.txt)
+- [x] Rapport de diagnostic : contient les adresses MAC (clés `ps5:<mac>`) et les numéros de série HID. masqués (`anon()` : code court stable par identifiant, nom d'utilisateur Windows aussi). Les noms Bluetooth donnés par l'utilisateur (« AirPods de … ») restent
+- Risques connus, pas de code à changer : exe non signé (SmartScreen) ; la mise à jour vérifie le SHA-256 donné par la même API GitHub, donc elle protège d'un téléchargement abîmé mais pas d'un compte GitHub piraté ; les pré-versions sont installées automatiquement chez tout le monde (`pick_release`), ne publier en pré-version que ce qui est prêt
