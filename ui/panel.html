@@ -357,7 +357,12 @@ function heroStatus(d){
   return d.chg ? `${bolt} ${full(d) ? t('charged') : t('charging')} · ${esc(d.link)}` : esc(d.link);
 }
 const welcome = () => document.body.classList.contains('welcome');
-const refit = () => api()?.fit(Math.ceil(innerWidth*devicePixelRatio), Math.ceil(document.body.scrollHeight*devicePixelRatio));
+// hauteur de l'écran (envoyée par Python) : la zone qui défile rétrécit pour que le panneau tienne en entier
+let maxH = 0;
+window.setMaxH = h => { maxH = h; refit(); };
+const refit = () => { const pb = $('pbody');
+  if (maxH) pb.style.maxHeight = Math.max(160, Math.min(520, maxH - (document.body.scrollHeight - pb.offsetHeight))) + 'px';
+  api()?.fit(Math.ceil(innerWidth*devicePixelRatio), Math.ceil(document.body.scrollHeight*devicePixelRatio)); };
 
 $('sw').addEventListener('click', e => {
   const b = e.target.closest('button'), d = devs.find(x => x.k === sel); if (!b || !d) return;

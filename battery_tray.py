@@ -990,16 +990,20 @@ class Panel:
             self._pinned = True
             self.show()
 
-    def _place(self):
-        """Coin de l'écran principal côté barre des tâches (en bas à droite, en haut, à gauche…)."""
+    def _screen(self):
+        """(zone de travail, écran entier, échelle) de l'écran principal."""
         mi = MONITORINFO(ctypes.sizeof(MONITORINFO))
         u32.GetMonitorInfoW(ctypes.c_void_p(self._mon), ctypes.byref(mi))
-        wa, ma = mi.rcWork, mi.rcMonitor
         dpi = wintypes.UINT()
         if ctypes.windll.shcore.GetDpiForMonitor(ctypes.c_void_p(self._mon), 0, ctypes.byref(dpi), ctypes.byref(wintypes.UINT())):
             dpi.value = u32.GetDpiForWindow(self._hwnd)
-        scale = dpi.value / 96
-        w, h, m = round(WIDTH * scale), self._height, round(12 * scale)
+        return mi.rcWork, mi.rcMonitor, dpi.value / 96
+
+    def _place(self):
+        """Coin de l'écran principal côté barre des tâches (en bas à droite, en haut, à gauche…)."""
+        wa, ma, scale = self._screen()
+        m = round(12 * scale)
+        w, h = round(WIDTH * scale), min(self._height, wa.bottom - wa.top - 2 * m)   # jamais plus haut que l'écran
         if self._welcome or self._updating:
             x, y = (wa.left + wa.right - w) // 2, (wa.top + wa.bottom - h) // 2
         else:
@@ -1016,7 +1020,9 @@ class Panel:
         if first:   # toujours l'écran principal (celui qui contient le point 0,0)
             self._shown_at = time.time()
             self._mon = u32.MonitorFromPoint(wintypes.POINT(0, 0), 1)   # MONITOR_DEFAULTTOPRIMARY
-        window.show()                                                     # via pywebview, sinon la vue web reste vide
+            wa, _, scale = self._screen()                                 # hauteur dispo en px CSS : les pages défilent au-delà
+            window.evaluate_js(f'setMaxH({int((wa.bottom - wa.top) / scale) - 24})')
+        window.show()                                                    # via pywebview, sinon la vue web reste vide
         self._place()
         u32.SetForegroundWindow(self._hwnd)                               # focus : un clic ailleurs le referme
         if first:
