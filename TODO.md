@@ -90,7 +90,10 @@
 - [x] **K65 PLUS sans batterie** : Bragi sans numéro de rapport (`00 09 02 0f`, 65 octets) ajouté ; claviers et souris l'essaient d'abord, l'autre forme seulement si l'appareil a répondu. Testé sur ses réponses d'erreur `00 02 03` — **à confirmer chez le cousin** (et `open failed` sur `2b11` en câble reste inexpliqué)
 - [x] Un appareil qui répond mais sans batterie lisible ne doit pas s'afficher « Déconnecté » (en pratique : fusion, la ligne lisible gagne)
 - [x] **Souris VXE MAD R+** (`373b:1040`, 8K) : protocole de madr (dkbednarczyk/madr) = la trame Kysona 17 octets déjà gérée (`08 04`, % octet 6, charge octet 7). Ajoutés : MAD R 8K `1040`, 1K `104D`, câble `103F`, R1 SE `10C9` ; sans la commande 03, endormie = tension nulle ; nom « VXE MAD R ». Testé sur une réponse réelle — **à confirmer chez le cousin**
+- [ ] **Cousin : tester la 0.3.2** et renvoyer « Copier le rapport » (souris VXE MAD R+ et clavier K65 PLUS, en câble et sans fil)
 
 ## 9. Plus d'appareils de niche (2026-12-09)
 - [x] Lot 1 : ASUS ROG (souris, claviers, Omni / SpeedNova, Pelta, Delta II, Cetra Open), MSI VERSA 300 ELITE / GM31, ZOWIE EC-CW, VAXEE, Ninjutso Sora V2 / Ten, Endgame Gear 4k, NZXT Lift Elite, Cooler Master MM712 / MM731, récepteurs Rongyuan (Attack Shark, Ajazz, MonsGeek, Akko… 80 récepteurs) ; câble + dongle du même modèle = une ligne
 - [ ] Lot 2 à regarder : VGN / VXE (HUB), Areson Redragon M913 / M915, Fantech XD5, ZOWIE DW / U2 (tension), Rapoo VT (rapports passifs), Turtle Beach Stealth 700 Gen 3, Audeze Maxwell, Razer BlackShark V3 / V2 Pro, Sony INZONE, Jabra, Keychron claviers, NuPhy, Wobkey, MCHOSE claviers / casques, 8BitDo, GameSir, Flydigi
+- [x] Crédits : plus de section dans le README ni de mentions de projets dans le code ; seuls les avis obligatoires (modèles 3D CC BY, HeadsetControl, three.js, Inter) restent dans `NOTICE.txt`, livré avec l'exe
+- [ ] Sortir la 0.3.2 (lot 1 + K65 PLUS + VXE MAD R+) : release, bucket Scoop, manifeste winget
