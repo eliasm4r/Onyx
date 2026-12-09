@@ -14,7 +14,9 @@ No account, no driver, no window in your way: one icon next to the clock.
 [![Downloads](https://img.shields.io/github/downloads/eliasm4r/Onyx/total?style=for-the-badge&color=2e7d32)](https://github.com/eliasm4r/Onyx/releases)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d4?style=for-the-badge)](#requirements)
 [![License](https://img.shields.io/badge/license-GPL--3.0-6a3d1b?style=for-the-badge)](LICENSE)
+[![Website](https://img.shields.io/badge/website-eliasm4r.github.io%2FOnyx-3ee08f?style=for-the-badge)](https://eliasm4r.github.io/Onyx/)
 
+**[Website](https://eliasm4r.github.io/Onyx/)** ·
 **[Download](https://github.com/eliasm4r/Onyx/releases/latest)** ·
 **[Install](#install)** ·
 **[Supported devices](#supported-devices)** ·

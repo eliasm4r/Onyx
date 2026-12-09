@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Onyx · every battery in your Windows taskbar</title>
+<meta name="description" content="Onyx shows the battery of your controllers, headsets, mice, keyboards and earbuds next to the Windows clock, with a spinning 3D model of each device. Free and open source.">
+<link rel="icon" href="img/logo.png">
+<meta property="og:title" content="Onyx">
+<meta property="og:description" content="Every battery you own, one click away in the Windows taskbar.">
+<meta property="og:image" content="https://eliasm4r.github.io/Onyx/img/panel.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* Onyx : noir onyx poli, texte argent, une seule couleur vive, le vert d'une batterie pleine. */
+:root{
+  color-scheme:dark;
+  --black:#050506; --stone:#0d0d10; --slate:#17171c; --edge:#26262d;
+  --text:#f1f1f4; --dim:#9d9daa; --faint:#6b6b78;
+  --charge:#3ee08f; --charge-soft:#a6f3cb; --low:#ff5d5d; --mid:#ffc246;
+  --hair:rgb(255 255 255 / .09); --hair2:rgb(255 255 255 / .18);
+  --display:"Sora","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
+  --body:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  --mono:"Cascadia Mono",Consolas,ui-monospace,Menlo,monospace;
+  --page:1120px; --gutter:clamp(16px,5vw,40px);
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:80px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--black);color:var(--text);font:400 1.0625rem/1.6 var(--body);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+img{display:block;max-width:100%;height:auto}
+a{color:var(--charge-soft);text-underline-offset:.18em;text-decoration-thickness:1px}
+a:hover{color:var(--text)}
+:focus-visible{outline:2px solid var(--charge);outline-offset:3px;border-radius:4px}
+h1,h2,h3{font-family:var(--display);margin:0;line-height:1.1;text-wrap:balance}
+h2{font-size:clamp(1.75rem,1.2rem + 2.2vw,2.6rem);font-weight:700;letter-spacing:-.025em}
+h3{font-size:1.15rem;font-weight:600;letter-spacing:-.01em}
+p{margin:0}
+.wrap{max-width:calc(var(--page) + 2*var(--gutter));margin-inline:auto;padding-inline:var(--gutter)}
+.skip{position:absolute;left:12px;top:-100px;z-index:20;padding:10px 16px;background:var(--text);color:var(--black);font-weight:600}
+.skip:focus{top:12px}
+
+/* barre du haut */
+.top{position:sticky;top:0;z-index:10;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);background:rgb(5 5 6 / .72);border-bottom:1px solid var(--hair)}
+.top .wrap{display:flex;align-items:center;gap:24px;height:64px}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto;color:var(--text);font:700 1.2rem/1 var(--display);text-decoration:none}
+.brand img{width:30px;height:30px}
+.top ul{display:flex;gap:22px;margin:0;padding:0;list-style:none}
+.top ul a{color:var(--dim);font-size:.9375rem;text-decoration:none}
+.top ul a:hover{color:var(--text)}
+.gh{padding:6px 12px;border:1px solid var(--hair2);border-radius:8px;color:var(--text)!important}
+@media (max-width:719px){.top .sections{display:none}}
+
+/* héros */
+.hero{position:relative;overflow:hidden;padding-bottom:clamp(56px,8vw,104px);border-bottom:1px solid var(--hair);
+  background:radial-gradient(60% 55% at 50% 0%,#1b1b22 0%,transparent 70%),radial-gradient(45% 40% at 80% 95%,rgb(62 224 143 / .10) 0%,transparent 70%),linear-gradient(180deg,var(--black) 0%,var(--stone) 100%)}
+.hero-grid{display:grid;gap:clamp(32px,5vw,64px);align-items:center;padding-top:clamp(40px,7vw,88px)}
+@media (min-width:920px){.hero-grid{grid-template-columns:1.1fr .9fr}}
+.hero-logo{width:clamp(72px,10vw,96px);filter:drop-shadow(0 0 30px rgb(255 255 255 / .18))}
+.hero h1{margin-top:18px;font-size:clamp(3.2rem,2rem + 6vw,5.6rem);font-weight:800;letter-spacing:-.045em;line-height:.95;
+  background:linear-gradient(180deg,#fff 30%,#a9a9b6 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{margin-top:18px;font:600 clamp(1.3rem,1rem + 1.3vw,1.75rem)/1.25 var(--display);letter-spacing:-.015em}
+.pitch{max-width:32em;margin-top:14px;color:var(--dim);font-size:1.125rem}
+.get{display:flex;flex-wrap:wrap;align-items:center;gap:14px 20px;margin-top:32px}
+.download{display:inline-flex;align-items:center;gap:12px;padding:17px 28px;border-radius:14px;background:var(--charge);color:#04140b;
+  font:700 1.15rem/1 var(--display);text-decoration:none;box-shadow:0 10px 40px -10px rgb(62 224 143 / .55),inset 0 1px 0 rgb(255 255 255 / .35);transition:transform .15s,box-shadow .15s,background .15s}
+.download:hover{color:#04140b;background:#5ff0a6;transform:translateY(-1px);box-shadow:0 16px 50px -12px rgb(62 224 143 / .7),inset 0 1px 0 rgb(255 255 255 / .35)}
+.download:active{transform:translateY(1px)}
+.download svg{width:22px;height:22px;flex:none}
+.release{color:var(--dim);font-size:.9375rem}
+.release a{color:var(--text)}
+.stats{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border:1px solid var(--hair);border-radius:999px;background:rgb(255 255 255 / .03);color:var(--dim);font-size:.875rem}
+.chip b{color:var(--text);font-weight:600}
+
+/* le panneau, posé sur une barre des tâches */
+.stage{position:relative;justify-self:center;width:min(100%,360px);padding-bottom:58px}
+.stage::before{content:"";position:absolute;inset:8% -30% 20%;background:radial-gradient(closest-side,rgb(62 224 143 / .16),transparent);filter:blur(10px);z-index:-1}
+.panel-shot{border-radius:16px;border:1px solid var(--hair2);box-shadow:0 50px 100px -30px #000,0 0 0 1px #000;animation:rise 1s cubic-bezier(.2,.8,.2,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(24px) scale(.98)}to{opacity:1;transform:none}}
+.taskbar{position:absolute;left:-14%;right:-14%;bottom:0;height:44px;display:flex;align-items:center;justify-content:flex-end;gap:14px;padding:0 16px;
+  border-radius:12px;background:rgb(32 32 38 / .85);border:1px solid var(--hair);backdrop-filter:blur(10px);color:var(--dim);font-size:.8rem}
+.taskbar .tray{display:grid;place-items:center;width:30px;height:30px;border-radius:7px;background:rgb(255 255 255 / .08);position:relative}
+.taskbar .tray img{width:18px;height:18px}
+.taskbar .tray::after{content:"";position:absolute;right:4px;top:4px;width:7px;height:7px;border-radius:50%;background:var(--low);box-shadow:0 0 0 2px #202026}
+.clock{line-height:1.15;text-align:right}
+@media (max-width:480px){.taskbar{left:-4%;right:-4%}}
+
+/* sections */
+section{padding-block:clamp(64px,9vw,112px)}
+section + section{border-top:1px solid var(--hair)}
+.intro{max-width:42em}
+.intro p{margin-top:16px;color:var(--dim);font-size:1.125rem}
+.eyebrow{display:block;margin-bottom:12px;color:var(--charge);font:600 .8rem/1 var(--display);letter-spacing:.14em;text-transform:uppercase}
+
+/* jauges animées */
+.gauges{display:grid;gap:12px;margin-top:40px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.gauge{padding:18px 20px;border:1px solid var(--hair);border-radius:16px;background:linear-gradient(180deg,var(--slate),var(--stone))}
+.gauge header{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.gauge strong{font-weight:600}
+.gauge .pct{font:700 1.4rem/1 var(--display);letter-spacing:-.02em}
+.gauge small{display:block;margin-top:4px;color:var(--dim);font-size:.85rem}
+.bar{height:8px;margin-top:14px;border-radius:99px;background:rgb(255 255 255 / .07);overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:inherit;background:var(--c,var(--charge));transition:width 1.4s cubic-bezier(.2,.8,.2,1)}
+.gauge.chg .bar i{background-image:linear-gradient(90deg,transparent 0 40%,rgb(255 255 255 / .45) 50%,transparent 60% 100%);background-size:200% 100%;animation:flow 2.2s linear infinite}
+@keyframes flow{from{background-position:100% 0}to{background-position:-100% 0}}
+
+/* cartes */
+.cards{display:grid;gap:14px;margin-top:44px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.card{padding:22px;border:1px solid var(--hair);border-radius:16px;background:rgb(255 255 255 / .02);transition:border-color .2s,background .2s}
+.card:hover{border-color:var(--hair2);background:rgb(255 255 255 / .035)}
+.card svg{width:26px;height:26px;color:var(--charge);margin-bottom:14px}
+.card p{margin-top:8px;color:var(--dim);font-size:.975rem}
+
+/* deux colonnes avec image */
+.split{display:grid;gap:clamp(32px,5vw,64px);align-items:center}
+@media (min-width:900px){.split{grid-template-columns:6fr 5fr}.split.flip>:first-child{order:2}}
+.shots{display:flex;gap:16px;justify-content:center}
+.shots img{width:min(48%,260px);border-radius:14px;border:1px solid var(--hair2);box-shadow:0 40px 80px -30px #000}
+.shots img:nth-child(2){margin-top:40px}
+.ticks{margin:22px 0 0;padding:0;list-style:none;display:grid;gap:10px}
+.ticks li{display:flex;gap:10px;color:var(--dim)}
+.ticks li::before{content:"";flex:none;width:18px;height:18px;margin-top:4px;border-radius:50%;
+  background:var(--charge) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' fill='none' stroke='%2304140b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/14px no-repeat}
+.ticks b{color:var(--text);font-weight:600}
+
+/* appareils */
+.families{display:grid;gap:14px;margin-top:44px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
+.family{padding:20px 22px;border:1px solid var(--hair);border-radius:16px;background:linear-gradient(180deg,var(--slate),var(--stone))}
+.family h3{display:flex;align-items:center;gap:10px}
+.family h3 span{font-size:1.25rem}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.tags span{padding:4px 10px;border-radius:8px;background:rgb(255 255 255 / .05);color:#cfcfd8;font-size:.85rem}
+.note{margin-top:22px;color:var(--faint);font-size:.9rem}
+
+/* installation */
+.steps{display:grid;gap:14px;margin:44px 0 0;padding:0;list-style:none;counter-reset:s;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.steps li{position:relative;padding:24px 22px 22px;border:1px solid var(--hair);border-radius:16px;counter-increment:s}
+.steps li::before{content:counter(s);display:grid;place-items:center;width:34px;height:34px;margin-bottom:14px;border-radius:10px;background:rgb(62 224 143 / .12);color:var(--charge);font:700 1rem/1 var(--display)}
+.steps p{margin-top:8px;color:var(--dim);font-size:.975rem}
+.callout{margin-top:22px;padding:16px 18px;border:1px solid var(--hair);border-left:3px solid var(--mid);border-radius:12px;background:rgb(255 194 70 / .04);color:var(--dim);font-size:.95rem}
+.callout b{color:var(--text)}
+
+/* FAQ */
+.faq{margin-top:36px;max-width:52em}
+.faq details{border-bottom:1px solid var(--hair)}
+.faq summary{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:20px 0;cursor:pointer;list-style:none;font:600 1.05rem/1.35 var(--display)}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";flex:none;color:var(--dim);font:400 1.5rem/1 var(--body);transition:transform .2s}
+.faq details[open] summary::after{transform:rotate(45deg)}
+.faq details p{padding:0 0 20px;color:var(--dim)}
+
+/* bas de page */
+.links{display:flex;flex-wrap:wrap;gap:10px 22px;margin-top:8px}
+footer{padding-block:40px 56px;border-top:1px solid var(--hair);color:var(--faint);font-size:.9rem}
+footer .wrap{display:grid;gap:14px}
+
+/* apparition au défilement */
+.reveal{opacity:0;transform:translateY(18px);transition:opacity .7s,transform .7s cubic-bezier(.2,.8,.2,1)}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./"><img src="img/logo.png" alt="" width="30" height="30">Onyx</a>
+    <nav aria-label="Sections">
+      <ul>
+        <li class="sections"><a href="#features">Features</a></li>
+        <li class="sections"><a href="#devices">Devices</a></li>
+        <li class="sections"><a href="#install">Install</a></li>
+        <li class="sections"><a href="#faq">FAQ</a></li>
+        <li><a class="gh" href="https://github.com/eliasm4r/Onyx">GitHub</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <div class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <img class="hero-logo" src="img/logo.png" alt="" width="96" height="96">
+        <h1>Onyx</h1>
+        <p class="lead">Every battery you own, one click away in the Windows taskbar.</p>
+        <p class="pitch">Controllers, headsets, mice, keyboards and earbuds. Onyx finds them on its own and shows their battery in a small panel with a spinning 3D model of each device. No account, no driver, no window in your way.</p>
+        <div class="get">
+          <a class="download" href="https://github.com/eliasm4r/Onyx/releases/latest/download/Onyx.exe">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 5.5l7.5-1v7H3v-6zm0 13l7.5 1v-7H3v6zm8.5 1.1L21 21v-8.5h-9.5v7.1zm0-15.2v7.1H21V3l-9.5 1.4z"/></svg>
+            Download for Windows
+          </a>
+          <p class="release"><span id="version" data-label="Version">Latest version</span> · Windows 10 and 11 · Free · <a href="https://github.com/eliasm4r/Onyx/releases/latest">What's new</a></p>
+        </div>
+        <div class="stats">
+          <span class="chip"><b>6</b> languages</span>
+          <span class="chip"><b>30+</b> device families</span>
+          <span class="chip" id="downloads" hidden><b></b> downloads</span>
+          <span class="chip">Open source · GPL-3.0</span>
+        </div>
+      </div>
+      <div class="stage">
+        <img class="panel-shot" src="img/panel.png" alt="The Onyx panel: a DualSense spinning in 3D above the list of devices and their battery" width="640" height="962">
+        <div class="taskbar" aria-hidden="true">
+          <span>ENG</span>
+          <span class="tray"><img src="img/logo.png" alt=""></span>
+          <span class="clock">21:47<br>09/12/2026</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section id="glance">
+    <div class="wrap">
+      <div class="intro reveal">
+        <span class="eyebrow">At a glance</span>
+        <h2>Know before it dies mid-game</h2>
+        <p>Onyx reads each device every few seconds, learns how fast it drains or charges, and tells you the time that is really left. A red dot on the icon means something is low.</p>
+      </div>
+      <div class="gauges">
+        <article class="gauge reveal" style="--c:var(--charge)" data-pct="82"><header><strong>DualSense</strong><span class="pct">82 %</span></header><small>About 6 h left</small><div class="bar"><i></i></div></article>
+        <article class="gauge chg reveal" style="--c:var(--charge)" data-pct="47"><header><strong>Wireless headset</strong><span class="pct">47 %</span></header><small>Charging · full in 1 h 10</small><div class="bar"><i></i></div></article>
+        <article class="gauge reveal" style="--c:var(--mid)" data-pct="31"><header><strong>Gaming mouse</strong><span class="pct">31 %</span></header><small>About 9 h left</small><div class="bar"><i></i></div></article>
+        <article class="gauge reveal" style="--c:var(--low)" data-pct="8"><header><strong>Earbuds</strong><span class="pct">8 %</span></header><small>Almost empty, a notification is on its way</small><div class="bar"><i></i></div></article>
+      </div>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="wrap">
+      <div class="intro reveal">
+        <span class="eyebrow">Features</span>
+        <h2>Everything in one small panel</h2>
+        <p>Click the icon next to the clock. Click anywhere else and it is gone.</p>
+      </div>
+      <div class="cards">
+        <article class="card reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8.5 5v10L12 22l-8.5-5V7z"/><path d="M12 22V12m0 0l8.5-5M12 12L3.5 7"/></svg><h3>A real 3D model</h3><p>Your controller, headset or mouse turns above the list. Pick its colour from the dots under the percentage.</p></article>
+        <article class="card reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/></svg><h3>Finds devices by itself</h3><p>Turn on a controller or plug in a dongle later: it shows up within seconds. No setup, no pairing in Onyx.</p></article>
+        <article class="card reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg><h3>Real time left</h3><p>"3 h left" or "full in 40 min", learned from how fast each battery really drains or charges.</p></article>
+        <article class="card reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1112 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 003.4 0"/></svg><h3>Notifications that matter</h3><p>Low, almost empty, charge finished, connected. Once per charge, and silent while a game runs full screen.</p></article>
+        <article class="card reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12h4m-2-2v4"/><circle cx="15" cy="11" r=".5"/><circle cx="17" cy="13" r=".5"/><path d="M7 5h10a5 5 0 015 5v3.5a3.5 3.5 0 01-6.3 2.1L14 14h-4l-1.7 1.6A3.5 3.5 0 012 13.5V10a5 5 0 015-5z"/></svg><h3>Controller settings</h3><p>Light bar colour (or one that follows the battery), player LEDs, rumble test, turn a Bluetooth controller off.</p></article>
+        <article class="card reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 11-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg><h3>Updates itself</h3><p>When a new version is out, the panel says so. One click downloads it, swaps it in and restarts.</p></article>
+        <article class="card reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/></svg><h3>Six languages</h3><p>English, French, Spanish, German, Italian and Portuguese. Light or dark theme, or follow Windows.</p></article>
+        <article class="card reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg><h3>Light on your PC</h3><p>Each read takes a few milliseconds. The panel only draws while it is open, and nothing runs in your games.</p></article>
+      </div>
+    </div>
+  </section>
+
+  <section id="tour">
+    <div class="wrap split">
+      <div class="reveal">
+        <span class="eyebrow">Made to stay out of the way</span>
+        <h2>One icon next to the clock</h2>
+        <ul class="ticks">
+          <li><span><b>Starts with Windows</b> if you want it, and stays out of the taskbar's app list.</span></li>
+          <li><span><b>Rename, hide or forget</b> any device from its settings page.</span></li>
+          <li><span><b>Headsets:</b> sidetone, lights, auto sleep and equaliser on the ones HeadsetControl supports.</span></li>
+          <li><span><b>Diagnostic report</b> in the right-click menu, to get a missing device added.</span></li>
+        </ul>
+      </div>
+      <div class="shots reveal">
+        <img src="img/welcome.png" alt="The Onyx welcome panel listing the devices it found" width="640" height="700" loading="lazy">
+        <img src="img/panel-headset.png" alt="The Onyx panel showing a wireless headset" width="640" height="962" loading="lazy">
+      </div>
+    </div>
+  </section>
+
+  <section id="devices">
+    <div class="wrap">
+      <div class="intro reveal">
+        <span class="eyebrow">Supported devices</span>
+        <h2>Reads more than the brand apps</h2>
+        <p>Onyx talks to each device the way its own software does, then falls back to the standard HID battery and to what Windows knows over Bluetooth.</p>
+      </div>
+      <div class="families">
+        <article class="family reveal"><h3><span aria-hidden="true">🎮</span>Controllers</h3><div class="tags"><span>DualSense</span><span>DualSense Edge</span><span>DualShock 4</span><span>Xbox</span><span>Switch Pro</span><span>Joy-Con</span><span>8BitDo (Switch mode)</span></div></article>
+        <article class="family reveal"><h3><span aria-hidden="true">🎧</span>Headsets</h3><div class="tags"><span>HyperX Cloud III S</span><span>Razer BlackShark V2 HyperSpeed</span><span>Corsair HS80, Virtuoso</span><span>Logitech G733, G435</span><span>SteelSeries</span><span>Roccat</span><span>HeadsetControl models</span></div></article>
+        <article class="family reveal"><h3><span aria-hidden="true">🖱️</span>Mice</h3><div class="tags"><span>Logitech</span><span>Razer</span><span>SteelSeries Aerox, Prime, Rival</span><span>Corsair</span><span>Glorious</span><span>Lamzu</span><span>WLMouse</span><span>HyperX Pulsefire</span><span>Pulsar</span><span>Finalmouse</span><span>VXE / ATK</span><span>Keychron</span><span>MCHOSE</span><span>Darmoshark</span></div></article>
+        <article class="family reveal"><h3><span aria-hidden="true">⌨️</span>Keyboards & more</h3><div class="tags"><span>Logitech</span><span>Razer</span><span>Corsair</span><span>AULA F75</span><span>Any standard HID battery</span><span>Bluetooth earbuds, mice, keyboards</span></div></article>
+      </div>
+      <p class="note reveal">Full list with connections and precision in the <a href="https://github.com/eliasm4r/Onyx#supported-devices">README</a>. Device missing? Send its diagnostic report in <a href="https://github.com/eliasm4r/Onyx/issues">an issue</a>.</p>
+    </div>
+  </section>
+
+  <section id="install">
+    <div class="wrap">
+      <div class="intro reveal">
+        <span class="eyebrow">Install</span>
+        <h2>Ready in under a minute</h2>
+      </div>
+      <ol class="steps">
+        <li class="reveal"><h3>Download</h3><p>Get <a href="https://github.com/eliasm4r/Onyx/releases/latest/download/Onyx.exe"><code>Onyx.exe</code></a>, a single file, nothing to install.</p></li>
+        <li class="reveal"><h3>Run it</h3><p>Double-click it. Onyx puts a shortcut on your desktop and lists the devices it found.</p></li>
+        <li class="reveal"><h3>Done</h3><p>Tick <b>Start with Windows</b> if you want, press <b>Done</b>, and Onyx lives next to the clock.</p></li>
+      </ol>
+      <p class="callout reveal" id="smartscreen"><b>Windows says it "protected your PC"?</b> Onyx is not signed, which costs money every year. Click <i>More info</i>, then <i>Run anyway</i>. The source code is all on GitHub.</p>
+    </div>
+  </section>
+
+  <section id="faq">
+    <div class="wrap">
+      <div class="intro reveal"><span class="eyebrow">FAQ</span><h2>Questions</h2></div>
+      <div class="faq">
+        <details class="reveal"><summary>Is it free? Is it safe?</summary><p>Free, no ads, no account, no tracking. Onyx is open source under the GPL-3.0: you can read every line, or build it yourself.</p></details>
+        <details class="reveal"><summary>My headset or mouse is not in the list.</summary><p>Right-click the Onyx icon, choose <b>Copy diagnostic report</b> and paste it in <a href="https://github.com/eliasm4r/Onyx/issues">an issue</a>. Support is added device family by device family.</p></details>
+        <details class="reveal"><summary>Does it slow down my games?</summary><p>No. Each read takes a few milliseconds every 5 seconds, the 3D panel only draws while it is open, and notifications wait until you leave a full-screen game.</p></details>
+        <details class="reveal"><summary>Why does my Xbox controller jump between a few levels?</summary><p>On older setups Windows only gives four levels through XInput. With the Xbox Wireless adapter or Bluetooth on Windows 10 and 11, Onyx reads the exact percentage.</p></details>
+        <details class="reveal"><summary>The icon is hidden behind the ^ arrow.</summary><p>Click the arrow and drag the Onyx icon onto the taskbar. Onyx also asks Windows to show it there on first run.</p></details>
+        <details class="reveal"><summary>How do I update?</summary><p>Onyx checks when it starts. When a new version is out the panel says so: one click updates it. Or quit Onyx and replace <code>Onyx.exe</code> by hand.</p></details>
+        <details class="reveal"><summary>Mac or Linux?</summary><p>Windows 10 and 11 only, for now.</p></details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="links">
+      <a href="https://github.com/eliasm4r/Onyx">Source code</a>
+      <a href="https://github.com/eliasm4r/Onyx/releases">All releases</a>
+      <a href="https://github.com/eliasm4r/Onyx/issues">Report a problem</a>
+      <a href="https://github.com/eliasm4r/Onyx/blob/main/LICENSE">GPL-3.0 license</a>
+    </div>
+    <p>Onyx is free software. It is not affiliated with Sony, Microsoft, Nintendo or any device maker; their names only say which devices work. 3D models by their Sketchfab authors under CC BY 4.0 (credits in the README). This page uses no cookies and no analytics.</p>
+  </div>
+</footer>
+
+<script>
+"use strict";
+// Version et téléchargements depuis l'API GitHub ; sans réseau la page garde son texte.
+(function () {
+  const KEY = "onyx-site", HOUR = 3600e3;
+  function show(d) {
+    const v = document.getElementById("version"), dl = document.getElementById("downloads");
+    if (/^\d+(\.\d+){1,3}$/.test(d.tag)) v.textContent = "Version " + d.tag;
+    if (d.count > 0) { dl.querySelector("b").textContent = d.count.toLocaleString("en"); dl.hidden = false; }
+  }
+  try { const s = JSON.parse(sessionStorage.getItem(KEY)); if (s && Date.now() - s.at < HOUR) return show(s); } catch (e) {}
+  fetch("https://api.github.com/repos/eliasm4r/Onyx/releases?per_page=100", { headers: { Accept: "application/vnd.github+json" } })
+    .then(r => r.ok ? r.json() : Promise.reject(r.status))
+    .then(rels => {
+      const pub = rels.filter(r => !r.draft);
+      const d = { tag: String((pub[0] || {}).tag_name || "").replace(/^v/, ""), at: Date.now(),
+                  count: pub.reduce((n, r) => n + (r.assets || []).reduce((m, a) => m + (a.download_count || 0), 0), 0) };
+      show(d);
+      try { sessionStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {}
+    }).catch(() => {});
+})();
+// Apparition au défilement, jauges qui se remplissent.
+(function () {
+  const els = document.querySelectorAll(".reveal");
+  const fill = el => { const i = el.querySelector(".bar i"); if (i) i.style.width = el.dataset.pct + "%"; };
+  if (!("IntersectionObserver" in window)) { els.forEach(e => { e.classList.add("in"); fill(e); }); return; }
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return;
+    e.target.classList.add("in"); fill(e.target); io.unobserve(e.target);
+  }), { rootMargin: "0px 0px -8% 0px" });
+  els.forEach(e => io.observe(e));
+})();
+</script>
+</body>
+</html>
