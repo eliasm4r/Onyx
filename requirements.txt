@@ -1,0 +1,5 @@
+pystray==0.19.5
+pywebview==6.2.1
+hidapi==0.15.0
+pillow==13.0.0
+pyinstaller==6.22.3

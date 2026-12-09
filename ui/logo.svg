@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256"><defs>
+  <linearGradient id="v0t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e1e23"></stop><stop offset="1" stop-color="#060607"></stop></linearGradient>
+  <linearGradient id="v0f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"></stop><stop offset="1" stop-color="#bdbdc8"></stop></linearGradient>
+  <clipPath id="v0a"><rect x="-200" y="-300" width="656" height="418"></rect></clipPath>
+  <clipPath id="v0b"><rect x="-200" y="138" width="656" height="400"></rect></clipPath>
+  </defs><rect width="256" height="256" rx="58" fill="url(#v0t)"></rect>
+  <rect x="1.5" y="1.5" width="253" height="253" rx="56.5" fill="none" stroke="#fff" stroke-opacity=".07" stroke-width="3"></rect>
+  <g transform="rotate(-40 128 128)">
+    <g clip-path="url(#v0a)"><g transform="translate(-3 0)"><g transform="rotate(40 128 128)"><path fill-rule="evenodd" fill="url(#v0f)" d="M128.0,34.0L209.4,81.0L209.4,175.0L128.0,222.0L46.6,175.0L46.6,81.0Z M84.7,103.0L84.7,153.0L128.0,178.0L171.3,153.0L171.3,103.0L128.0,78.0Z"></path></g></g></g>
+    <g clip-path="url(#v0b)"><g transform="translate(3 0)"><g transform="rotate(40 128 128)"><path fill-rule="evenodd" fill="url(#v0f)" d="M128.0,34.0L209.4,81.0L209.4,175.0L128.0,222.0L46.6,175.0L46.6,81.0Z M84.7,103.0L84.7,153.0L128.0,178.0L171.3,153.0L171.3,103.0L128.0,78.0Z"></path></g></g></g>
+    <path d="M14 128L128 122.5L242 128L128 133.5Z" fill="#ffffff"></path>
+  </g></svg>

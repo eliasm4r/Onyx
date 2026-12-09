@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Onyx logos</title>
+<style>
+@font-face{font-family:Inter;src:url(ui/fonts/inter.woff2) format("woff2");font-weight:100 900}
+:root{--bg:#0e0e10;--card:#18181b;--line:rgba(255,255,255,.07);--text:#f3f1f8;--muted:#8e8a99}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--text);font:14px/1.45 Inter,"Segoe UI",system-ui,sans-serif;padding:40px 16px 64px}
+main{max-width:1080px;margin:0 auto}
+h1{font-size:28px;font-weight:600;letter-spacing:-.02em}
+.lead{color:var(--muted);margin:6px 0 8px}
+h3{font-size:12px;font-weight:600;color:var(--muted);margin:36px 0 12px;letter-spacing:.02em}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.hero{display:grid;grid-template-columns:1fr 1fr}
+.hero div{display:grid;place-items:center;height:190px}
+.hero .dark{background:#141416}
+.hero .light{background:#e9e9ec}
+.hero svg{width:128px;height:128px}
+.lock{display:flex;align-items:center;gap:14px;padding:18px;border-top:1px solid var(--line);background:#111113}
+.lock svg{width:44px;height:44px;flex:none}
+.sizes{display:flex;align-items:center;gap:16px;padding:12px 18px;border-top:1px solid var(--line)}
+.sizes span{color:var(--muted);font-size:12px;margin-right:auto;white-space:nowrap}
+.task{display:flex;align-items:center;gap:10px;height:34px;padding:0 12px;border-radius:8px;background:#202024;border:1px solid var(--line)}
+.task i{width:1px;height:16px;background:var(--line)}
+.task b{font-weight:500;font-size:11px;color:#cfccd6}
+.meta{padding:12px 18px 16px;border-top:1px solid var(--line)}
+.meta h2{font-size:15px;font-weight:600}
+.meta p{color:var(--muted);font-size:13px;margin-top:3px}
+.num{display:inline-block;min-width:24px;color:var(--muted);font-weight:500}
+</style>
+</head>
+<body>
+<main>
+  <h1>Logo Onyx, deuxième série</h1>
+  <p class="lead">Trois styles, trois pistes chacun. Pour chaque piste : l’icône sur fond sombre et clair, avec le nom, aux vraies tailles (32 et 16 px) et dans la barre des tâches.</p>
+  <div id="out"></div>
+</main>
+<script>
+const W = '#f4f3f7';
+const tile = (id, a = '#1d1d21', b = '#08080a') => `
+  <linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
+const TILE = id => `<rect width="256" height="256" rx="58" fill="url(#${id})"/><rect x="1.5" y="1.5" width="253" height="253" rx="56.5" fill="none" stroke="#fff" stroke-opacity=".07" stroke-width="3"/>`;
+// veines blanches fines d'une pierre d'onyx (bruit -> bandes étroites)
+const VEINS = (id, seed, fx, fy) => `
+  <filter id="${id}" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="${fx} ${fy}" numOctaves="4" seed="${seed}"/>
+    <feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  1 0 0 0 0"/>
+    <feComponentTransfer><feFuncA type="table" tableValues="0 0 0 0 0 .85 0 0 0 0 0"/></feComponentTransfer>
+    <feComposite in2="SourceAlpha" operator="in"/>
+  </filter>`;
+
+// matrice de points façon Nothing : un O, 3/4 allumé comme une jauge
+function dotO(){
+  let s = '';
+  for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++){
+    const cx = 40 + x*22, cy = 40 + y*22, dx = cx - 128, dy = cy - 128, d = Math.hypot(dx, dy);
+    if (d < 50 || d > 92) continue;
+    const a = (Math.atan2(dx, -dy) / (2*Math.PI) + 1) % 1;   // 0 en haut, sens horaire
+    s += `<circle cx="${cx}" cy="${cy}" r="7.5" fill="${a < .75 ? W : '#34343b'}"/>`;
+  }
+  return s;
+}
+
+const GROUPS = [
+['Pierre réaliste', [
+ ['Cabochon', 'Une vraie pierre d’onyx polie posée sur l’icône, avec ses veines et son reflet. Objet premium.',
+  `<defs>${tile('p1t', '#2a2a30', '#0b0b0d')}
+    <radialGradient id="p1s" cx=".36" cy=".28" r=".9"><stop offset="0" stop-color="#4a4a54"/><stop offset=".35" stop-color="#16161a"/><stop offset="1" stop-color="#010102"/></radialGradient>
+    <linearGradient id="p1h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    ${VEINS('p1v', 7, .006, .022)}
+    <filter id="p1b"><feGaussianBlur stdDeviation="7"/></filter></defs>
+   ${TILE('p1t')}
+   <ellipse cx="128" cy="206" rx="72" ry="12" fill="#000" opacity=".65" filter="url(#p1b)"/>
+   <ellipse cx="128" cy="128" rx="86" ry="76" fill="url(#p1s)"/>
+   <ellipse cx="128" cy="128" rx="86" ry="76" fill="#fff" filter="url(#p1v)" opacity=".13"/>
+   <ellipse cx="104" cy="92" rx="48" ry="22" fill="url(#p1h)" transform="rotate(-20 104 92)"/>
+   <path d="M60 158a86 76 0 0 0 136 0" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width="2"/>`,
+  ['Onyx', 'font:600 30px Inter;letter-spacing:-.03em']],
+ ['Taille émeraude', 'Une gemme noire taillée à facettes, vue de dessus, éclairée en haut à gauche. Très nette même en petit.',
+  `<defs>${tile('p2t', '#232328', '#09090b')}
+    <linearGradient id="p2c" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a3a43"/><stop offset=".55" stop-color="#121215"/><stop offset="1" stop-color="#050506"/></linearGradient></defs>
+   ${TILE('p2t')}
+   <path d="M88 40h80l48 48v80l-48 48H88l-48-48V88z" fill="#0d0d10"/>
+   <path d="M88 40h80l-14 34h-52z" fill="#6c6c7a"/>
+   <path d="M168 40l48 48-34 14-28-28z" fill="#4a4a55"/>
+   <path d="M216 88v80l-34-14v-52z" fill="#24242a"/>
+   <path d="M216 168l-48 48-14-34 28-28z" fill="#141418"/>
+   <path d="M168 216H88l14-34h52z" fill="#0c0c0f"/>
+   <path d="M88 216l-48-48 34-14 28 28z" fill="#1c1c21"/>
+   <path d="M40 168V88l34 14v52z" fill="#37373f"/>
+   <path d="M40 88l48-48 14 34-28 28z" fill="#82828f"/>
+   <path d="M102 74h52l28 28v52l-28 28h-52l-28-28v-52z" fill="url(#p2c)"/>
+   <path d="M102 74h52l-40 108h-12l-28-28z" fill="#fff" opacity=".06"/>
+   <path d="M88 40h80l48 48v80l-48 48H88l-48-48V88z" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="2"/>
+   <path d="M102 74h52l28 28v52l-28 28h-52l-28-28v-52z" fill="none" stroke="#fff" stroke-opacity=".14" stroke-width="1.5"/>`,
+  ['ONYX', 'font:500 24px Inter;letter-spacing:.32em']],
+ ['Anneau de pierre', 'Le O d’Onyx taillé dans un bloc d’onyx poli : monogramme et matière à la fois.',
+  `<defs>${tile('p3t', '#26262b', '#0a0a0c')}
+    <radialGradient id="p3s" cx=".32" cy=".25" r=".95"><stop offset="0" stop-color="#55555f"/><stop offset=".3" stop-color="#18181c"/><stop offset="1" stop-color="#020203"/></radialGradient>
+    <linearGradient id="p3h" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    ${VEINS('p3v', 3, .008, .018)}
+    <mask id="p3m"><circle cx="128" cy="128" r="90" fill="#fff"/><circle cx="128" cy="128" r="40" fill="#000"/></mask>
+    <filter id="p3b"><feGaussianBlur stdDeviation="6"/></filter></defs>
+   ${TILE('p3t')}
+   <ellipse cx="128" cy="222" rx="70" ry="9" fill="#000" opacity=".6" filter="url(#p3b)"/>
+   <g mask="url(#p3m)">
+     <circle cx="128" cy="128" r="90" fill="url(#p3s)"/>
+     <circle cx="128" cy="128" r="90" fill="#fff" filter="url(#p3v)" opacity=".13"/>
+     <circle cx="128" cy="128" r="40" fill="none" stroke="#000" stroke-opacity=".7" stroke-width="10"/>
+     <path d="M60 104a72 72 0 0 1 72-48" fill="none" stroke="url(#p3h)" stroke-width="14" stroke-linecap="round"/>
+   </g>
+   <circle cx="128" cy="128" r="89" fill="none" stroke="#fff" stroke-opacity=".12" stroke-width="2"/>`,
+  ['onyx', 'font:600 30px Inter;letter-spacing:-.04em']],
+]],
+['Gaming agressif', [
+ ['Lame', 'Un O hexagonal tranché en deux par une lame, avec une fine ligne rouge dans la coupe. Esprit Razer/ROG.',
+  `<defs>${tile('g1t', '#1a1a1e', '#050506')}
+    <linearGradient id="g1f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#b9b9c4"/></linearGradient></defs>
+   ${TILE('g1t')}
+   <path fill-rule="evenodd" fill="url(#g1f)" d="M128 30l86 50v96l-86 50-86-50V80zM128 74l-48 28v52l48 28 48-28v-52z"/>
+   <path d="M30 214L226 42" stroke="#0a0a0b" stroke-width="18"/>
+   <path d="M34 210L222 46" stroke="#e5132b" stroke-width="3.5"/>
+   <path d="M128 30l86 50" stroke="#fff" stroke-width="2" opacity=".6"/>`,
+  ['ONYX', 'font:800 italic 28px Inter;letter-spacing:.06em']],
+ ['Blason', 'Un bouclier en acier sombre biseauté, avec un O en losange découpé au centre.',
+  `<defs>${tile('g2t', '#1c1c20', '#060607')}
+    <linearGradient id="g2s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4b4b56"/><stop offset=".5" stop-color="#1b1b20"/><stop offset="1" stop-color="#0a0a0c"/></linearGradient>
+    <linearGradient id="g2e" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d9d9e2"/><stop offset=".5" stop-color="#5a5a66"/><stop offset="1" stop-color="#9a9aa8"/></linearGradient></defs>
+   ${TILE('g2t')}
+   <path d="M128 22l92 30-8 100c-6 40-38 70-84 90-46-20-78-50-84-90l-8-100z" fill="url(#g2e)"/>
+   <path d="M128 34l80 26-7 90c-6 34-32 60-73 78-41-18-67-44-73-78l-7-90z" fill="url(#g2s)"/>
+   <path fill-rule="evenodd" fill="${W}" d="M128 66l54 62-54 62-54-62zM128 102l-22 26 22 26 22-26z"/>
+   <path d="M74 128l-16-18M182 128l16-18" stroke="${W}" stroke-width="7" stroke-linecap="square"/>`,
+  ['ONYX', 'font:800 26px Inter;letter-spacing:.18em']],
+ ['Volt', 'Un éclair tranchant qui traverse un O : la charge, en version agressive.',
+  `<defs>${tile('g3t', '#1b1b1f', '#050506')}</defs>
+   ${TILE('g3t')}
+   <circle cx="128" cy="128" r="76" fill="none" stroke="${W}" stroke-width="24"/>
+   <path d="M150 18L82 140h42l-22 98 78-130h-44l34-90z" fill="${W}" stroke="#0b0b0c" stroke-width="14" stroke-linejoin="miter" paint-order="stroke"/>`,
+  ['ONYX', 'font:900 italic 28px Inter;letter-spacing:.02em']],
+]],
+['Monogramme de marque', [
+ ['O fendu', 'Un O parfait, épais, coupé en diagonale et légèrement décalé. Luxe et minimal.',
+  `<defs>${tile('m1t', '#141416', '#050505')}
+    <clipPath id="m1a"><path d="M0 0h250L0 250z"/></clipPath><clipPath id="m1b"><path d="M256 6v250H6z"/></clipPath></defs>
+   ${TILE('m1t')}
+   <g clip-path="url(#m1a)" transform="translate(-5 -5)"><circle cx="128" cy="128" r="66" fill="none" stroke="${W}" stroke-width="34"/></g>
+   <g clip-path="url(#m1b)" transform="translate(5 5)"><circle cx="128" cy="128" r="66" fill="none" stroke="${W}" stroke-width="34"/></g>`,
+  ['onyx', 'font:300 32px Inter;letter-spacing:-.02em']],
+ ['Orbite', 'Un anneau fin avec un point plein en orbite, comme le niveau d’une batterie. Esprit Apple.',
+  `<defs>${tile('m2t', '#161618', '#050505')}</defs>
+   ${TILE('m2t')}
+   <circle cx="128" cy="128" r="70" fill="none" stroke="${W}" stroke-width="12" stroke-dasharray="390 50" stroke-dashoffset="-14" transform="rotate(-45 128 128)"/>
+   <circle cx="177.5" cy="78.5" r="17" fill="${W}"/>`,
+  ['onyx', 'font:500 30px Inter;letter-spacing:-.035em']],
+ ['Matrice', 'Un O en points lumineux façon Nothing : les points allumés font la jauge.',
+  `<defs>${tile('m3t', '#151517', '#050505')}</defs>
+   ${TILE('m3t')}${dotO()}`,
+  ['ONYX', 'font:400 22px ui-monospace,Consolas,monospace;letter-spacing:.42em']],
+]],
+];
+
+const svg = (inner, s) => `<svg viewBox="0 0 256 256" width="${s}" height="${s}" aria-hidden="true">${inner}</svg>`;
+let n = 0;
+document.getElementById('out').innerHTML = GROUPS.map(([g, list]) => `<h3>${g}</h3><div class="grid">` + list.map(([name, desc, inner, [wm, css]]) => `
+  <article class="card">
+    <div class="hero"><div class="dark">${svg(inner, 128)}</div><div class="light">${svg(inner, 128)}</div></div>
+    <div class="lock">${svg(inner, 44)}<span style="${css}">${wm}</span></div>
+    <div class="sizes"><span>Tailles réelles</span>${svg(inner, 32)}${svg(inner, 16)}
+      <div class="task">${svg(inner, 16)}<i></i><b>FRA</b><b>14:32</b></div></div>
+    <div class="meta"><h2><span class="num">${++n}</span>${name}</h2><p>${desc}</p></div>
+  </article>`).join('') + '</div>').join('');
+</script>
+</body>
+</html>

@@ -1,0 +1,317 @@
+﻿<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Onyx</title>
+<!-- Modèles 3D CC BY 4.0 (Sketchfab) : "Playstation 5 Dualsense" AHarmlessPotato, "DualShock 4 PlayStation Controller" shaielwolf,
+     "Black XBOX Controller" CREATRBOI, "Wireless gaming headset with microphone" NABEEL619, "PC wireless mouse" che_be -->
+<style>
+:root{ --low:#ff5c82; --ok:#6ccb5f; --fill:#ecebf1; --text:#f3f1f8; --muted:#8e8a99; --line:rgba(255,255,255,.06); }
+*{box-sizing:border-box;margin:0}
+html,body{background:#1c1c1f;color:var(--text);overflow:hidden;user-select:none;cursor:default;
+  font:13px/1.35 Inter,"Segoe UI",system-ui,sans-serif;font-feature-settings:"cv11","ss01";-webkit-font-smoothing:antialiased}
+@font-face{font-family:Inter;src:url(fonts/inter.woff2) format("woff2");font-weight:100 900;font-display:block}
+
+/* --- en-tête : appareil sélectionné --- */
+.hero{position:relative;height:262px;background:radial-gradient(ellipse 80% 45% at 50% 62%,#2b2b30 0%,#1c1c1f 70%)}
+.hero canvas{position:absolute;inset:0;width:100%;height:100%}
+.glyph{position:absolute;left:50%;top:46%;width:92px;height:92px;transform:translate(-50%,-50%);color:#d6d3de;display:none}
+.hero.flat .glyph{display:block}
+.hero.flat canvas{visibility:hidden}
+.top{position:absolute;left:18px;top:16px;right:18px}
+.top b{display:block;font-size:13px;font-weight:600;letter-spacing:.01em}
+.top span{display:flex;align-items:center;gap:5px;margin-top:2px;font-size:12px;color:var(--muted)}
+.top span svg{width:11px;height:11px;color:var(--ok)}
+.foot{position:absolute;left:18px;right:18px;bottom:16px;display:flex;align-items:flex-end;justify-content:space-between}
+.big{font:300 52px/.86 Inter,"Segoe UI",system-ui;font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+.big small{font-size:20px;font-weight:400;color:var(--muted);letter-spacing:0;margin-left:3px}
+.hero.low .big{color:var(--low)}
+.hero.off .big{color:var(--muted)}
+
+/* --- pastilles de couleur --- */
+.sw{display:flex;gap:7px;padding-bottom:3px}
+.hero.flat .sw{display:none}
+.sw button{width:15px;height:15px;padding:0;border:0;border-radius:50%;background:var(--c);cursor:pointer;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
+.sw button.on{box-shadow:0 0 0 2px #1c1c1f,0 0 0 3.5px var(--text)}
+.sw button:focus-visible{outline:2px solid var(--text);outline-offset:3px}
+
+/* --- liste --- */
+.list{padding:6px 8px 8px;border-top:1px solid var(--line)}
+.row{cursor:pointer;position:relative;display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:12px;padding:8px;border-radius:8px;transition:background .15s}
+.row:hover{background:rgba(255,255,255,.035)}
+.row.sel{background:rgba(255,255,255,.06)}
+.tile{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;background:rgba(255,255,255,.06)}
+.tile svg{width:18px;height:18px;color:#e4e1ec}
+.meta{min-width:0}
+.meta b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meta span{font-size:12px;color:var(--muted)}
+.val{display:flex;align-items:center;gap:9px;font-variant-numeric:tabular-nums;font-weight:600}
+.batt{position:relative;width:26px;height:13px;border:1.5px solid rgba(255,255,255,.45);border-radius:3.5px;padding:1.5px}
+.batt::after{content:"";position:absolute;right:-4px;top:3.5px;width:2px;height:4px;border-radius:0 1px 1px 0;background:rgba(255,255,255,.45)}
+.batt i{display:block;height:100%;border-radius:1.5px;background:var(--fill)}
+.row.chg .batt i{background:var(--ok)}
+.batt svg{position:absolute;left:50%;top:50%;width:11px;height:11px;transform:translate(-50%,-50%);color:#fff;
+  filter:drop-shadow(0 0 1px #1c1c1f) drop-shadow(0 0 1px #1c1c1f);display:none}
+.row.chg .batt svg{display:block}
+.row.low .val{color:var(--low)}
+.row.low .batt i{background:var(--low)}
+.row.off{opacity:.42}
+.empty{padding:14px 10px;color:var(--muted)}
+
+/* --- accueil (premier lancement) --- */
+.whead,.wfoot{display:none}
+body.welcome .hero{display:none}
+body.welcome .whead{display:block}
+body.welcome .wfoot{display:flex}
+body.welcome .row{cursor:default}
+body.welcome .row.sel,body.welcome .row:hover{background:none}
+body.welcome .list{padding:4px 8px 6px}
+body.welcome .row{padding:6px 8px;gap:11px;grid-template-columns:30px 1fr auto}
+body.welcome .tile{width:30px;height:30px;border-radius:8px}
+body.welcome .tile svg{width:16px;height:16px}
+.whead{position:relative;overflow:hidden;padding:14px 16px 12px}
+.whead .mark{position:absolute;right:-34px;top:-42px;width:150px;height:150px;opacity:.05;pointer-events:none}
+.whead .bar{position:relative;display:flex;align-items:center;gap:10px}
+.whead h1{display:flex;align-items:center;gap:10px;margin-right:auto;font:800 italic 19px Inter,"Segoe UI",sans-serif;letter-spacing:.06em}
+.whead h1 img{width:28px;height:28px}
+.whead .pill{font-size:11.5px;font-weight:600;color:var(--text);padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.08);white-space:nowrap}
+.whead p{position:relative;margin-top:8px;font-size:12px;color:var(--muted)}
+.wfoot{align-items:center;justify-content:space-between;gap:12px;padding:10px 12px 12px 16px;border-top:1px solid var(--line)}
+.wfoot label{display:flex;align-items:center;gap:9px;font-size:12.5px;cursor:pointer}
+.wfoot input{appearance:none;width:16px;height:16px;margin:0;border:1.5px solid rgba(255,255,255,.4);border-radius:4px;cursor:pointer;display:grid;place-items:center}
+.wfoot input:checked{background:var(--text);border-color:var(--text)}
+.wfoot input:checked::after{content:"";width:8px;height:4.5px;border:solid #1c1c1f;border-width:0 0 2px 2px;transform:translateY(-1px) rotate(-45deg)}
+.wfoot input:focus-visible,.wfoot button:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+.wfoot button{border:0;padding:9px 18px;background:var(--text);color:#141416;font:800 italic 12.5px Inter,"Segoe UI",sans-serif;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;
+  clip-path:polygon(9px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 9px)}   /* coins coupés comme la lame */
+.wfoot button:hover{background:#fff}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <path id="i-pad" d="M7 6h10c2.5 0 3.6 2 4.2 4.6l1 4.6c.4 2-1.4 3.3-2.9 2.2L16.5 15h-9l-2.8 2.4c-1.5 1.1-3.3-.2-2.9-2.2l1-4.6C3.4 8 4.5 6 7 6z"/>
+  <path id="i-hx" d="M3 14v-1a9 9 0 0 1 18 0v1h-2v-1a7 7 0 0 0-14 0v1zM2.5 14h4.5v7H3.5a1 1 0 0 1-1-1zM17 14h4.5v6a1 1 0 0 1-1 1H17z"/>
+  <path id="i-mouse" fill-rule="evenodd" d="M12 2a6 6 0 0 1 6 6v8a6 6 0 0 1-12 0V8a6 6 0 0 1 6-6zm-.8 3v4h1.6V5z"/>
+  <path id="i-kb" fill-rule="evenodd" d="M2 6h20a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zm2 3v2h2V9zm4 0v2h2V9zm4 0v2h2V9zm4 0v2h2V9zM7 14v1.6h10V14z"/>
+  <path id="i-buds" d="M7 3a4 4 0 0 1 4 4v1a3 3 0 0 1-2 2.8V19a1.5 1.5 0 0 1-3 0v-8.2A4 4 0 0 1 7 3zm10 0a4 4 0 0 0-4 4v1a3 3 0 0 0 2 2.8V19a1.5 1.5 0 0 0 3 0v-8.2A4 4 0 0 0 17 3z"/>
+  <path id="i-batt" fill-rule="evenodd" d="M3 7h15a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm0 2v6h15V9zm18 1h1.5v4H21z"/>
+  <path id="i-bolt" d="M13 1 4 14h7l-1 9 9-13h-7z"/>
+</defs></svg>
+
+<div class="whead">
+  <svg class="mark" viewBox="0 0 256 256" aria-hidden="true"><defs><mask id="wmk"><rect width="256" height="256" fill="#fff"/>
+    <rect x="-60" y="117" width="376" height="22" fill="#000" transform="rotate(-40 128 128)"/></mask></defs>
+    <path mask="url(#wmk)" fill="#fff" fill-rule="evenodd" d="M128 34L209.4 81V175L128 222L46.6 175V81Z M128 78L84.7 103V153L128 178L171.3 153V103Z"/></svg>
+  <div class="bar"><h1><img src="logo.svg" alt="">ONYX</h1><span class="pill" id="wsub">Recherche…</span></div>
+  <p>Tes batteries, toujours en bas à droite. Un appareil allumé plus tard s’ajoute tout seul.</p>
+</div>
+<div class="hero" id="hero">
+  <canvas id="c"></canvas>
+  <svg class="glyph" viewBox="0 0 24 24"><use id="glyph" fill="currentColor"/></svg>
+  <div class="top"><b id="heroName"></b><span id="heroSub"></span></div>
+  <div class="foot"><div class="big" id="heroPct"></div><div class="sw" id="sw" role="group" aria-label="Couleur du modèle"></div></div>
+</div>
+<div class="list" id="list"><div class="empty">Recherche des appareils…</div></div>
+<div class="wfoot">
+  <label><input type="checkbox" id="auto" checked>Lancer avec Windows</label>
+  <button id="done">Terminer</button>
+</div>
+
+<script type="importmap">
+{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+/* ---------------- scène ---------------- */
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+const scene = new THREE.Scene();
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(renderer), .04).texture;
+const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(3,5,4); scene.add(key);
+const rim = new THREE.DirectionalLight(0xffffff, 1.4); rim.position.set(-4,2,-3); scene.add(rim);
+const cam = new THREE.PerspectiveCamera(26,1,.1,50); cam.position.set(0,.9,8.6); cam.lookAt(0,-.12,0);   // modèle centré entre le titre et le chiffre
+
+// ombre de contact douce
+const sc = document.createElement('canvas'); sc.width = sc.height = 128;
+const sx = sc.getContext('2d'), gr = sx.createRadialGradient(64,64,0,64,64,64);
+gr.addColorStop(0,'rgba(0,0,0,.55)'); gr.addColorStop(1,'rgba(0,0,0,0)'); sx.fillStyle = gr; sx.fillRect(0,0,128,128);
+const shadow = new THREE.Mesh(new THREE.PlaneGeometry(3.6,1.6), new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(sc),transparent:true,depthWrite:false}));
+shadow.rotation.x = -Math.PI/2; scene.add(shadow);
+
+function stage(group, size, tilt = 0, table = 0){
+  const lean = new THREE.Group(); lean.rotation.x = tilt; lean.add(group);   // inclinaison dans le plateau tournant
+  const box = new THREE.Box3().setFromObject(lean), d = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+  const s = size/Math.max(d.x,d.y,d.z); lean.scale.setScalar(s); lean.position.copy(c).multiplyScalar(-s);
+  const pivot = new THREE.Group(); pivot.add(lean); pivot.visible = false; pivot.rotation.x = table; scene.add(pivot);   // table : plateau penché vers la caméra
+  return {pivot, g:group, bottom: -d.y*s/2, color:undefined};
+}
+const meshes = (g, f) => g.traverse(o => { if (o.isMesh) f(o.material, o); });
+const plastic = (m, c, env = .7) => { m.color.set(c); m.roughness = .5; m.metalness = 0; m.envMapIntensity = env; };
+
+/* modèle par type d'appareil ; paint(g, couleur ou null = couleur d'origine) */
+const MODELS = {
+  ps5: {url:'models/dualsense.glb', size:2.65, tilt:-1.1,   // presque à plat, face vers le haut
+    // le fichier regarde vers -z et déclare ses matières en alphaMode BLEND (on voyait à travers) : retourné + opaque
+    prep: g => { g.rotation.y = Math.PI; meshes(g, m => { m.transparent = false; m.opacity = 1; m.depthWrite = true; m.alphaTest = .5; }); },
+    // la texture est blanche : la couleur la teinte ; émissif teinté sinon le pavé tactile brille en blanc
+    paint: (g, c) => meshes(g, m => { m.color.set(c || 0x0b0b0e); m.emissive.set(c || 0x0b0b0e).multiplyScalar(c ? .08 : 1); m.envMapIntensity = .45; })},
+  ps4: {url:'models/ds4.glb', size:2.65, tilt:-1.1,
+    // les textures de la coque (MAT_1 dessus, MAT_2 dessous) et des gâchettes (MAT_6) rendent comme du verre : plastique uni à la place
+    prep: g => meshes(g, m => { m.metalness = 0; m.metalnessMap = null; m.envMapIntensity = .45; m.emissiveIntensity = Math.min(m.emissiveIntensity, .6);   // MAT_2 : x10 dans le fichier
+      if (['MAT_1', 'MAT_2', 'MAT_6'].includes(m.name)){ m.map = m.roughnessMap = m.metalnessMap = null; plastic(m, 0x141417, .45); m.needsUpdate = true; } }),
+    paint: (g, c) => meshes(g, m => { if (m.name === 'MAT_1' || m.name === 'MAT_2') m.color.set(c || 0x141417); })},
+  xbox: {url:'models/xbox.glb', size:2.65, tilt:0,
+    paint: (g, c) => meshes(g, m => plastic(m, c || 0x1a1a1e))},
+  headset: {url:'models/headset.glb', size:2.2, tilt:0,
+    paint: (g, c) => meshes(g, m => plastic(m, c || 0x1a1a1e))},
+  mouse: {url:'models/mouse.glb', size:1.9, tilt:.35,
+    paint: (g, c) => meshes(g, m => plastic(m, m.name.startsWith('mouse') && m.name !== 'mouse_light' ? (c || 0x121215) : 0x1b1b1f, .6))},
+  earbuds: {url:'models/earbuds.glb', size:2.1, tilt:0},   // AirPods : blancs d'origine
+  keyboard: {url:'models/keyboard.glb', size:2.9, tilt:0, table:.55,   // plateau penché : les touches restent visibles en tournant
+    // le rouge des lettres est peint dans la texture : on repère ces zones rouges et on les éclaire de la couleur choisie (emissive)
+    prep: g => meshes(g, m => { m.emissiveMap = null; m.emissive.set(0);
+      if (!m.map) return;
+      m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader
+        .replace('#include <map_fragment>', `#ifdef USE_MAP
+          vec4 tx = texture2D(map, vMapUv);
+          float glow = clamp((tx.r - max(tx.g, tx.b)) * 2.5, 0.0, 1.0);
+          diffuseColor.rgb *= mix(tx.rgb, vec3(.04), glow);
+        #endif`)
+        .replace('#include <emissivemap_fragment>', `#ifdef USE_MAP
+          totalEmissiveRadiance = emissive * glow * 1.6;
+        #endif`); };
+      m.customProgramCacheKey = () => 'glow'; }),
+    paint: (g, c) => meshes(g, m => { if (m.map || m.name === 'Tasten_Emission') m.emissive.set(c || 0xff1a0a); })},
+};
+// coloris officiels de chaque appareil : [nom, teinte (null = couleur d'origine du modèle), pastille]
+const SWATCHES = {
+  ps5: [['Midnight Black', null, '#1b1b1f'], ['Blanc', '#ffffff', '#ececef'], ['Cosmic Red', '#a3162c'], ['Starlight Blue', '#3d6fd4'],
+        ['Nova Pink', '#ecb5c8'], ['Galactic Purple', '#51309a']],
+  ps4: [['Jet Black', null, '#1b1b1f'], ['Glacier White', '#e9e9ec'], ['Magma Red', '#b11423'], ['Wave Blue', '#1d58c4'],
+        ['Electric Purple', '#5a2ca0'], ['Gold', '#b39858']],
+  xbox: [['Carbon Black', null, '#1b1b1f'], ['Robot White', '#ececee'], ['Pulse Red', '#c3122b'], ['Shock Blue', '#2e78d6'],
+         ['Deep Pink', '#d6457d'], ['Electric Volt', '#c6dc1e']],
+  headset: [['Noir', null, '#1b1b1f'], ['Blanc', '#e8e8ec']],
+  mouse: [['Noir', null, '#1b1b1f'], ['Blanc', '#ececee'], ['Gris', '#6f7278']],
+  keyboard: [['Rouge', null, '#e0180c'], ['Blanc', '#f2f2f2'], ['Bleu', '#2f6bff'], ['Cyan', '#22d3e6'], ['Vert', '#35d04a'], ['Violet', '#8a4dff']],
+};
+
+const loader = new GLTFLoader(), cache = {};
+function model(t){
+  return cache[t] ??= loader.loadAsync(MODELS[t].url).then(gl => {
+    const g = gl.scene;
+    meshes(g, (m, o) => { m = o.material = m.clone(); m.transparent = false; m.opacity = 1; m.depthWrite = true; m.side = THREE.DoubleSide; });   // jamais translucide, faces retournées visibles
+    MODELS[t].prep?.(g);
+    return stage(g, MODELS[t].size, MODELS[t].tilt, MODELS[t].table);
+  }).catch(e => { console.error(t, e); return null; });   // sans modèle, le panneau reste utilisable
+}
+
+/* ---------------- données ---------------- */
+const $ = id => document.getElementById(id);
+const ICON = {ps5:'i-pad', ps4:'i-pad', xbox:'i-pad', headset:'i-hx', mouse:'i-mouse', keyboard:'i-kb', earbuds:'i-buds'};
+const icon = t => ICON[t] || 'i-batt';
+const bolt = '<svg viewBox="0 0 24 24"><use href="#i-bolt" fill="currentColor"/></svg>';
+let devs = [], sel = null, visible = false, current = null, scanned = false;
+
+function fmtH(h){ return h >= 1 ? `${Math.round(h)} h restantes` : `${Math.max(1,Math.round(h*60))} min restantes`; }
+const full = d => d.chg && d.pct >= 100;
+// liste : autonomie ou état de charge ; en-tête : liaison seulement (pas de doublon)
+function rowStatus(d){
+  if (!d.on) return 'Déconnecté';
+  if (d.chg) return full(d) ? 'Chargé' : 'En charge';
+  return d.hours ? fmtH(d.hours*d.pct/100) : d.link;
+}
+function heroStatus(d){
+  if (!d.on) return 'Déconnecté';
+  return d.chg ? `${bolt} ${full(d) ? 'Chargé' : 'En charge'} · ${d.link}` : d.link;
+}
+const welcome = () => document.body.classList.contains('welcome');
+const refit = () => window.pywebview?.api.fit(Math.ceil(innerWidth*devicePixelRatio), Math.ceil(document.body.scrollHeight*devicePixelRatio));
+
+$('sw').addEventListener('click', e => {
+  const b = e.target.closest('button'), d = devs.find(x => x.k === sel); if (!b || !d) return;
+  d.color = b.dataset.c || null; window.pywebview?.api.set_color(d.k, d.color); select(sel);
+});
+
+// appelé par Python : [{k, type, name, link, pct, chg, on, hours, color}]
+window.setDevices = list => {
+  if (!list.length){
+    $('list').innerHTML = `<div class="empty">${scanned || welcome() ? 'Aucun appareil pour l’instant. Allume ou branche une manette, un casque, une souris… il apparaîtra ici.' : 'Recherche des appareils…'}</div>`;
+  } else if (list.map(d => d.k).join() !== devs.map(d => d.k).join()){
+    $('list').innerHTML = list.map(d => `
+      <div class="row" data-k="${d.k}">
+        <div class="tile"><svg viewBox="0 0 24 24"><use href="#${icon(d.type)}" fill="currentColor"/></svg></div>
+        <div class="meta"><b></b><span></span></div>
+        <div class="val"><span></span><span class="batt"><i></i>${bolt}</span></div>
+      </div>`).join('');
+    document.querySelectorAll('.row').forEach(r => r.addEventListener('click', () => select(r.dataset.k)));
+  }
+  scanned = true; devs = list;
+  const n = list.length;
+  $('wsub').textContent = n ? `${n} appareil${n > 1 ? 's' : ''}` : 'Recherche…';
+  for (const d of list){
+    const row = document.querySelector(`.row[data-k="${d.k}"]`);
+    row.classList.toggle('low', d.on && d.pct <= 20 && !d.chg);
+    row.classList.toggle('off', !d.on); row.classList.toggle('chg', d.on && d.chg);
+    row.querySelector('.meta b').textContent = d.name;
+    row.querySelector('.meta span').textContent = rowStatus(d);
+    row.querySelector('.val span').textContent = d.on ? d.pct + ' %' : '—';
+    row.querySelector('.batt i').style.width = (d.on ? d.pct : 0) + '%';
+  }
+  select(list.some(d => d.k === sel) ? sel : list[0]?.k);
+  refit();
+};
+
+function select(k){
+  sel = k; const d = devs.find(x => x.k === k); if (!d) return;
+  document.querySelectorAll('.row').forEach(r => r.classList.toggle('sel', r.dataset.k === k));
+  $('heroName').textContent = d.name; $('heroSub').innerHTML = heroStatus(d);
+  $('heroPct').innerHTML = d.on ? `${d.pct}<small>%</small>` : '—';
+  const h = $('hero');
+  h.classList.toggle('low', d.on && d.pct <= 20 && !d.chg);
+  h.classList.toggle('chg', d.on && d.chg); h.classList.toggle('off', !d.on);
+  h.classList.toggle('flat', !MODELS[d.type]);
+  $('glyph').setAttribute('href', '#' + icon(d.type));
+  $('sw').innerHTML = (SWATCHES[d.type] || []).map(([n, c, show]) =>
+    `<button style="--c:${show || c}" title="${n}" aria-label="${n}" data-c="${c ?? ''}" class="${(c || null) === (d.color || null) ? 'on' : ''}"></button>`).join('');
+  if (!MODELS[d.type]){ if (current) current.pivot.visible = false; current = null; return; }
+  model(d.type).then(m => {
+    if (sel !== k || !m) return;
+    if (current && current !== m) current.pivot.visible = false;
+    current = m; m.pivot.visible = true;
+    if (m.color !== (d.color || null)){ m.color = d.color || null; MODELS[d.type].paint?.(m.g, m.color); }
+  });
+}
+
+window.setWelcome = v => { document.body.classList.toggle('welcome', v); refit(); };
+$('done').addEventListener('click', () => window.pywebview?.api.finish($('auto').checked));
+
+/* ---------------- rendu : seulement quand la fenêtre est affichée ---------------- */
+function resize(){ renderer.setSize(canvas.clientWidth, canvas.clientHeight, false); cam.aspect = canvas.clientWidth/canvas.clientHeight; cam.updateProjectionMatrix(); }
+window.setVisible = v => { visible = v; if (v && !welcome()) resize(); };
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = clock.getDelta(), m = current; if (!visible || !m || welcome()) return;
+  if (canvas.width !== Math.round(canvas.clientWidth*renderer.getPixelRatio())) resize();   // canvas encore à 0 après l'accueil
+  if (!reduce) m.pivot.rotation.y += dt*.55;
+  m.pivot.position.y = reduce ? 0 : Math.sin(clock.elapsedTime*1.5)*.05;
+  shadow.position.y = m.bottom - .12; shadow.material.opacity = .6 - Math.sin(clock.elapsedTime*1.5)*.1;
+  renderer.render(scene, cam);
+});
+addEventListener('resize', resize);
+addEventListener('keydown', e => { if (e.key === 'Escape') window.pywebview?.api.close(); });
+let focused = false;   // n'envoie la perte de focus que si la fenêtre a déjà eu le focus (clic sur l'icône)
+addEventListener('focus', () => focused = true);
+addEventListener('blur', () => { if (focused) window.pywebview?.api.blur(); });   // Python vérifie le vrai premier plan
+window.addEventListener('pywebviewready', () => window.pywebview.api.ready());
+if (window.pywebview?.api?.ready) window.pywebview.api.ready();
+</script>
+</body>
+</html>

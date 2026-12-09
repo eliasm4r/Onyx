@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Battery Tray Preview</title>
+<style>
+:root{
+  --violet:#a78bfa; --violet2:#7c3aed; --low:#ff4d7d;
+  --text:#f1edff; --muted:#9d93b8; --line:rgba(210,195,255,.10);
+}
+*{box-sizing:border-box;margin:0}
+body{height:100vh;overflow:hidden;color:var(--text);font:13px/1.35 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  background:linear-gradient(160deg,#141416,#26262b);}
+
+/* --- simulation (preview uniquement) --- */
+.sim{position:fixed;top:18px;left:18px;width:250px;padding:14px;border-radius:12px;background:rgba(10,7,20,.6);border:1px solid var(--line);backdrop-filter:blur(12px)}
+.sim h2{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:10px;font-weight:600}
+.sim fieldset{border:0;padding:0;margin:0 0 12px}
+.sim legend{font-weight:600;margin-bottom:4px}
+.sim label{display:flex;align-items:center;gap:8px;margin:3px 0;color:var(--muted)}
+.sim input[type=range]{flex:1;accent-color:var(--violet)}
+.sim input[type=checkbox]{accent-color:var(--violet)}
+.sim output{width:36px;text-align:right;color:var(--text);font-variant-numeric:tabular-nums}
+.hint{position:fixed;top:22px;left:50%;transform:translateX(-50%);color:var(--muted);font-size:14px}
+.hint b{color:var(--text)}
+
+/* --- barre des tâches --- */
+.taskbar{position:fixed;left:0;right:0;bottom:0;height:48px;background:rgba(14,10,24,.84);backdrop-filter:blur(30px) saturate(150%);border-top:1px solid rgba(255,255,255,.06);display:flex;align-items:center;justify-content:flex-end;padding:0 10px;gap:2px}
+.tb-apps{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:6px}
+.tb-apps i{width:34px;height:34px;border-radius:6px;background:rgba(255,255,255,.06)}
+.sys{padding:0 8px;opacity:.8;font-size:12px}
+.clock{text-align:right;font-size:12px;line-height:1.3;padding:0 8px}
+#trayBtn{width:36px;height:40px;display:grid;place-items:center;border-radius:6px;border:0;background:none;color:var(--text);position:relative}
+#trayBtn:hover,#trayBtn.active,#trayBtn:focus-visible{background:rgba(255,255,255,.08);outline:none}
+#trayBtn svg{width:22px;height:22px}
+#trayBtn .dot{position:absolute;top:9px;right:6px;width:6px;height:6px;border-radius:50%;background:var(--low);display:none}
+#trayBtn.warn .dot{display:block}
+
+/* --- panneau --- */
+.panel{position:fixed;right:96px;bottom:56px;width:320px;border-radius:10px;overflow:hidden;
+  background:#1f1f22;border:1px solid rgba(255,255,255,.07);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 16px 48px rgba(0,0,0,.5);
+  opacity:0;transform:translateY(8px) scale(.985);transform-origin:bottom right;pointer-events:none;
+  transition:opacity .16s ease,transform .22s cubic-bezier(.2,.9,.25,1)}
+.panel.show{opacity:1;transform:none;pointer-events:auto}
+
+.hero{position:relative;height:210px;background:radial-gradient(ellipse 75% 55% at 50% 92%,#323237 0%,#1f1f22 72%)}
+.hero canvas{position:absolute;inset:0;width:100%;height:100%}
+.hero .cap{position:absolute;left:16px;right:16px;bottom:14px;display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none}
+.hero .who b{display:block;font-size:14px;font-weight:600}
+.hero .who span{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:4px;margin-top:1px}
+.hero .who span svg{width:10px;height:10px;color:var(--violet)}
+.hero .big{font:600 38px/1 "Segoe UI Variable Display","Segoe UI",system-ui;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.hero .big small{font-size:16px;font-weight:400;color:var(--muted);margin-left:2px}
+.hero.low .big{color:var(--low)}
+
+.list{padding:6px;border-top:1px solid rgba(255,255,255,.06);background:#1b1b1e}
+.row{display:grid;grid-template-columns:24px 1fr auto;align-items:center;gap:12px;padding:9px 10px;border-radius:6px;cursor:default;transition:background .15s}
+.row:hover{background:rgba(255,255,255,.04)}
+.row.sel{background:rgba(255,255,255,.07)}
+.row svg.ico{width:20px;height:20px;color:#d8d6e0}
+.row .meta b{display:block;font-weight:600;font-size:13px}
+.row .meta span{font-size:11.5px;color:var(--muted);display:flex;align-items:center;gap:4px}
+.row .meta span svg{width:10px;height:10px;color:var(--violet)}
+.row .val{display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums;font-weight:600}
+.batt{position:relative;width:24px;height:12px;border:1.5px solid rgba(255,255,255,.5);border-radius:3px;padding:1.5px}
+.batt::after{content:"";position:absolute;right:-4px;top:3px;width:2px;height:4px;border-radius:0 1px 1px 0;background:rgba(255,255,255,.5)}
+.batt i{display:block;height:100%;border-radius:1px;background:var(--violet);transition:width .4s}
+.row.low .val{color:var(--low)}
+.row.low .batt i{background:var(--low)}
+.row.off{opacity:.45}
+</style>
+</head>
+<body>
+<div class="hint">Survole ou clique l'icône <b>batterie</b> en bas à droite</div>
+
+<form class="sim" onsubmit="return false">
+  <h2>Simulation (preview)</h2>
+  <fieldset><legend>Manette</legend>
+    <label>Batterie <input id="padPct" type="range" min="0" max="100" value="72"><output id="padOut"></output></label>
+    <label><input id="padChg" type="checkbox"> En charge</label>
+    <label><input id="padOn" type="checkbox" checked> Connectée</label>
+  </fieldset>
+  <fieldset><legend>Casque</legend>
+    <label>Batterie <input id="hxPct" type="range" min="0" max="100" value="14"><output id="hxOut"></output></label>
+    <label><input id="hxChg" type="checkbox"> En charge</label>
+    <label><input id="hxOn" type="checkbox" checked> Connecté</label>
+  </fieldset>
+</form>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <path id="i-pad" d="M7 6h10c2.5 0 3.6 2 4.2 4.6l1 4.6c.4 2-1.4 3.3-2.9 2.2L16.5 15h-9l-2.8 2.4c-1.5 1.1-3.3-.2-2.9-2.2l1-4.6C3.4 8 4.5 6 7 6z"/>
+  <path id="i-hx" d="M3 14v-1a9 9 0 0 1 18 0v1h-2v-1a7 7 0 0 0-14 0v1zM2.5 14h4.5v7H3.5a1 1 0 0 1-1-1zM17 14h4.5v6a1 1 0 0 1-1 1H17z"/>
+  <path id="i-bolt" d="M13 1 4 14h7l-1 9 9-13h-7z"/>
+</defs></svg>
+
+<div class="taskbar">
+  <div class="tb-apps"><i></i><i></i><i></i><i></i><i></i></div>
+  <span class="sys">⌃</span>
+  <button id="trayBtn" aria-label="Batteries des appareils" aria-haspopup="dialog">
+    <svg viewBox="0 0 24 24" fill="none">
+      <rect x="2.5" y="7" width="17" height="10" rx="2.5" stroke="currentColor" stroke-width="1.4"/>
+      <rect x="20.5" y="10" width="1.8" height="4" rx=".8" fill="currentColor"/>
+      <rect id="trayFill" x="4.3" y="8.8" height="6.4" rx="1.2" width="10" fill="var(--violet)"/>
+    </svg>
+    <span class="dot"></span>
+  </button>
+  <span class="sys">📶 🔊</span>
+  <div class="clock">14:32<br>08/12/2026</div>
+</div>
+
+<div class="panel" id="panel" role="dialog" aria-label="Batteries">
+  <div class="hero" id="hero">
+    <canvas id="c"></canvas>
+    <div class="cap"><div class="who"><b id="heroName"></b><span id="heroSub"></span></div><div class="big" id="heroPct"></div></div>
+  </div>
+  <div class="list" id="list"></div>
+  <!-- Modèles 3D CC BY 4.0 : "Playstation 5 Dualsense" par AHarmlessPotato, "Wireless gaming headset with microphone" par NABEEL619 (Sketchfab) -->
+</div>
+
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const VIOLET = 0xa78bfa, LOW = 0xff4d7d, OFF = 0x55506a;
+
+/* ---------------- matières ---------------- */
+const M = {
+  white:  new THREE.MeshPhysicalMaterial({color:0xf3f3f6,roughness:.42,clearcoat:.35,clearcoatRoughness:.35}),
+  gloss:  new THREE.MeshPhysicalMaterial({color:0x0f1014,roughness:.22,clearcoat:1,clearcoatRoughness:.08}),
+  rubber: new THREE.MeshStandardMaterial({color:0x1b1b21,roughness:.9}),
+  btn:    new THREE.MeshPhysicalMaterial({color:0x2b2b34,roughness:.18,clearcoat:1}),
+  metal:  new THREE.MeshStandardMaterial({color:0xc8ccd4,metalness:1,roughness:.28}),
+  leather:new THREE.MeshPhysicalMaterial({color:0xe8e8ec,roughness:.6,sheen:.4,sheenColor:new THREE.Color(0xffffff)}),
+  velour: new THREE.MeshStandardMaterial({color:0x34343c,roughness:.95}),
+  foam:   new THREE.MeshStandardMaterial({color:0x141418,roughness:1}),
+};
+const glowMat = () => new THREE.MeshBasicMaterial({color:VIOLET,toneMapped:false});
+const mesh = (geo, mat, parent, pos=[0,0,0]) => { const m = new THREE.Mesh(geo, mat); m.position.set(...pos); parent.add(m); return m; };
+
+/* ---------------- manette ---------------- */
+function buildController(){
+  const g = new THREE.Group(), glows = [];
+  const ss = (a,b,x) => { const t = Math.min(1,Math.max(0,(x-a)/(b-a))); return t*t*(3-2*t); };
+  const grip = y => ss(-.3,-1.5,y);
+  // forme organique : grips plus épais et inclinés vers l'arrière, corps légèrement cintré
+  const surf = (x,y) => .44*(1+.55*grip(y)) - .06*x*x - .25*grip(y);
+  const deform = geo => { const p = geo.attributes.position;
+    for (let i=0;i<p.count;i++){ const x=p.getX(i), y=p.getY(i), k=grip(y);
+      p.setZ(i, p.getZ(i)*(1+.55*k) - .06*x*x - .25*k); }
+    geo.computeVertexNormals(); return geo; };
+  const conform = (geo, lift=.004) => { const p = geo.attributes.position;  // plaque fine posée sur la surface avant
+    for (let i=0;i<p.count;i++) p.setZ(i, surf(p.getX(i),p.getY(i)) + p.getZ(i) + lift);
+    geo.computeVertexNormals(); return geo; };
+
+  const s = new THREE.Shape();
+  s.moveTo(-1.15,.8); s.lineTo(1.15,.8);
+  s.bezierCurveTo(1.6,.82,1.85,.62,1.95,.25); s.bezierCurveTo(2.1,-.25,2.2,-.9,2.12,-1.35);
+  s.bezierCurveTo(2.05,-1.72,1.6,-1.85,1.38,-1.55); s.bezierCurveTo(1.18,-1.28,1.05,-.95,.85,-.82);
+  s.bezierCurveTo(.45,-.62,-.45,-.62,-.85,-.82); s.bezierCurveTo(-1.05,-.95,-1.18,-1.28,-1.38,-1.55);
+  s.bezierCurveTo(-1.6,-1.85,-2.05,-1.72,-2.12,-1.35); s.bezierCurveTo(-2.2,-.9,-2.1,-.25,-1.95,.25);
+  s.bezierCurveTo(-1.85,.62,-1.6,.82,-1.15,.8);
+  const body = new THREE.ExtrudeGeometry(s,{depth:.36,bevelThickness:.26,bevelSize:.22,bevelSegments:10,curveSegments:64,steps:1});
+  body.translate(0,0,-.18);
+  mesh(deform(body), M.white, g);
+
+  // cœur noir central
+  const c = new THREE.Shape();
+  c.moveTo(-.95,.06); c.lineTo(.95,.06); c.bezierCurveTo(1.12,.06,1.16,-.22,1.02,-.48);
+  c.bezierCurveTo(.88,-.72,.4,-.68,0,-.68); c.bezierCurveTo(-.4,-.68,-.88,-.72,-1.02,-.48);
+  c.bezierCurveTo(-1.16,-.22,-1.12,.06,-.95,.06);
+  mesh(conform(new THREE.ExtrudeGeometry(c,{depth:.015,bevelThickness:.02,bevelSize:.02,bevelSegments:3,curveSegments:48})), M.gloss, g);
+
+  // pavé tactile
+  const tp = new THREE.Shape(), w=.74, h=.34, r=.12;
+  tp.moveTo(-w+r,-h); tp.lineTo(w-r,-h); tp.quadraticCurveTo(w,-h,w,-h+r); tp.lineTo(w,h-r); tp.quadraticCurveTo(w,h,w-r,h);
+  tp.lineTo(-w+r,h); tp.quadraticCurveTo(-w,h,-w,h-r); tp.lineTo(-w,-h+r); tp.quadraticCurveTo(-w,-h,-w+r,-h);
+  const tpg = new THREE.ExtrudeGeometry(tp,{depth:.02,bevelThickness:.015,bevelSize:.015,bevelSegments:3,curveSegments:16});
+  tpg.translate(0,.4,0); mesh(conform(tpg,.012), M.white, g);
+
+  // barres lumineuses (couleur batterie) de part et d'autre du pavé
+  for (const sx of [-1,1]){
+    const pts = []; for (let i=0;i<=12;i++){ const y = .08+.62*i/12, x = sx*(.8+.05*Math.sin(i/12*Math.PI)); pts.push(new THREE.Vector3(x,y,surf(x,y)+.02)); }
+    const m = mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),24,.022,8), glowMat(), g); glows.push(m);
+  }
+
+  // joysticks
+  const capProfile = [[0,.06],[.2,.085],[.245,.1],[.27,.08],[.265,.03],[.2,0],[0,0]].map(([x,y])=>new THREE.Vector2(x,y));
+  for (const x of [-.6,.6]){
+    const y=-.32, z=surf(x,y), st = new THREE.Group(); st.position.set(x,y,z); g.add(st);
+    const ring = mesh(new THREE.TorusGeometry(.31,.045,16,48), M.gloss, st);
+    const shaft = mesh(new THREE.CylinderGeometry(.11,.13,.16,24), M.rubber, st, [0,0,.08]); shaft.rotation.x = Math.PI/2;
+    const cap = mesh(new THREE.LatheGeometry(capProfile,48), M.rubber, st, [0,0,.15]); cap.rotation.x = Math.PI/2;
+    mesh(new THREE.TorusGeometry(.255,.02,10,48), M.rubber, st, [0,0,.24]);
+  }
+
+  // boutons d'action
+  const dome = new THREE.LatheGeometry([[0,.07],[.08,.065],[.115,.04],[.12,0],[0,0]].map(([x,y])=>new THREE.Vector2(x,y)),32);
+  dome.rotateX(Math.PI/2);
+  for (const [dx,dy] of [[0,.26],[0,-.26],[.26,0],[-.26,0]]){
+    const x=1.32+dx, y=.18+dy; mesh(dome, M.btn, g, [x,y,surf(x,y)-.005]);
+  }
+  // croix directionnelle
+  for (const a of [0,1,2,3]){
+    const b = mesh(new RoundedBoxGeometry(.19,.14,.08,3,.03), M.btn, g); const ang = a*Math.PI/2;
+    const x=-1.32+Math.cos(ang)*.17, y=.18+Math.sin(ang)*.17; b.position.set(x,y,surf(x,y)); b.rotation.z = ang;
+  }
+  // petits boutons
+  for (const sx of [-1,1]){ const x=sx*.93, y=.62; const b = mesh(new RoundedBoxGeometry(.07,.2,.06,3,.03), M.btn, g, [x,y,surf(x,y)]); b.rotation.z = sx*.25; }
+  const home = mesh(new THREE.CylinderGeometry(.1,.1,.05,32), M.btn, g, [0,-.36,surf(0,-.36)+.03]); home.rotation.x = Math.PI/2;
+  const mic = mesh(new RoundedBoxGeometry(.24,.06,.04,3,.02), glowMat(), g, [0,-.54,surf(0,-.54)+.02]); glows.push(mic);
+  for (let i=-3;i<=3;i++){ const x=i*.07, y=-.16; mesh(new THREE.CircleGeometry(.014,12), M.foam, g, [x,y,surf(x,y)+.03]); }
+
+  // gâchettes
+  for (const sx of [-1,1]){
+    const l1 = mesh(new RoundedBoxGeometry(.72,.13,.36,4,.06), M.white, g, [sx*1.42,.86,-.02]); l1.rotation.z = -sx*.1;
+    const l2 = mesh(new RoundedBoxGeometry(.62,.2,.5,4,.09), M.white, g, [sx*1.48,.9,-.4]); l2.rotation.set(-.45,0,-sx*.1);
+  }
+  g.rotation.x = -.55;
+  return {group:g, glows};
+}
+
+/* ---------------- casque ---------------- */
+function buildHeadset(){
+  const g = new THREE.Group(), glows = [];
+  const arc = (a0,a1,rx,ry,n=64) => { const p=[]; for(let i=0;i<=n;i++){ const t=a0+(a1-a0)*i/n; p.push(new THREE.Vector3(rx*Math.cos(t),ry*Math.sin(t),0)); } return new THREE.CatmullRomCurve3(p); };
+
+  mesh(new THREE.TubeGeometry(arc(0,Math.PI,1.25,1.4),120,.045,12), M.metal, g);                    // arceau acier
+  mesh(new THREE.TubeGeometry(arc(.07*Math.PI,.93*Math.PI,1.27,1.42),120,.075,16), M.white, g);     // coque plastique
+  const pad = mesh(new THREE.TubeGeometry(arc(.27*Math.PI,.73*Math.PI,1.14,1.27),80,.13,20), M.leather, g); pad.scale.z = 1.6; // coussin
+
+  for (const sx of [-1,1]){
+    mesh(new RoundedBoxGeometry(.07,.5,.16,3,.03), M.metal, g, [sx*1.25,-.12,0]);                    // glissière
+    const fork = []; for (let i=0;i<=24;i++){ const a=.08*Math.PI+.84*Math.PI*i/24; fork.push(new THREE.Vector3(sx*1.29,-1.02+.84*Math.sin(a),.84*Math.cos(a))); }
+    mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(fork),48,.05,12), M.white, g);           // fourche
+
+    const shell = new THREE.LatheGeometry([[0,0],[.6,0],[.67,.07],[.66,.2],[.56,.32],[.32,.39],[0,.4]].map(([x,y])=>new THREE.Vector2(x,y)),64);
+    shell.rotateZ(-sx*Math.PI/2);
+    const cup = mesh(shell, M.white, g, [sx*1.1,-1.02,0]); cup.scale.y = 1.15;
+    const plate = mesh(new THREE.CylinderGeometry(.33,.33,.03,48), M.gloss, g, [sx*1.5,-1.02,0]); plate.rotation.z = Math.PI/2; plate.scale.z = 1.15;
+    const ring = mesh(new THREE.TorusGeometry(.37,.016,10,64), glowMat(), g, [sx*1.5,-1.02,0]); ring.rotation.y = Math.PI/2; ring.scale.y = 1.15; glows.push(ring);
+    const cush = mesh(new THREE.TorusGeometry(.48,.16,24,64), M.velour, g, [sx*.98,-1.02,0]); cush.rotation.y = Math.PI/2; cush.scale.set(1,1.15,1);
+    const inner = mesh(new THREE.CircleGeometry(.4,48), M.foam, g, [sx*1.0,-1.02,0]); inner.rotation.y = sx*-Math.PI/2; inner.scale.y = 1.15;
+  }
+  const boom = new THREE.CatmullRomCurve3([[-1.4,-1.32,.3],[-1.34,-1.62,.7],[-1.0,-1.72,1.0],[-.62,-1.66,1.12]].map(p=>new THREE.Vector3(...p)));
+  mesh(new THREE.TubeGeometry(boom,48,.035,10), M.rubber, g);
+  const foam = mesh(new THREE.SphereGeometry(.09,24,16), M.foam, g, [-.56,-1.65,1.13]); foam.scale.set(1.5,1,1);
+  const led = mesh(new THREE.TorusGeometry(.05,.012,8,24), glowMat(), g, [-.68,-1.66,1.12]); led.rotation.y = Math.PI/2.4; glows.push(led);
+  g.rotation.x = .1;
+  return {group:g, glows};
+}
+
+/* ---------------- scène ---------------- */
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+const scene = new THREE.Scene();
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(renderer), .04).texture;
+const key = new THREE.DirectionalLight(0xffffff, 1.6); key.position.set(3,5,4); scene.add(key);
+const rim = new THREE.DirectionalLight(0xffffff, 1.4); rim.position.set(-4,2,-3); scene.add(rim);
+const cam = new THREE.PerspectiveCamera(26,1,.1,50); cam.position.set(0,.9,8.6); cam.lookAt(0,-.55,0);
+
+// ombre de contact douce
+const sc = document.createElement('canvas'); sc.width = sc.height = 128;
+const sx = sc.getContext('2d'), gr = sx.createRadialGradient(64,64,0,64,64,64);
+gr.addColorStop(0,'rgba(0,0,0,.55)'); gr.addColorStop(1,'rgba(0,0,0,0)'); sx.fillStyle = gr; sx.fillRect(0,0,128,128);
+const shadow = new THREE.Mesh(new THREE.PlaneGeometry(3.6,1.6), new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(sc),transparent:true,depthWrite:false}));
+shadow.rotation.x = -Math.PI/2; shadow.position.y = -1.55; scene.add(shadow);
+
+function stage({group, glows}, size, tilt = 0){
+  const lean = new THREE.Group(); lean.rotation.x = tilt; lean.add(group);   // inclinaison dans le plateau tournant
+  const box = new THREE.Box3().setFromObject(lean), d = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+  const s = size/Math.max(d.x,d.y,d.z); lean.scale.setScalar(s); lean.position.copy(c).multiplyScalar(-s);
+  const pivot = new THREE.Group(); pivot.add(lean); pivot.visible = false; scene.add(pivot);
+  return {pivot, glows, bottom: -d.y*s/2};
+}
+const loader = new GLTFLoader();
+async function load(url, fallback, fix){
+  try { const g = (await loader.loadAsync(url)).scene; fix?.(g); return {group:g, glows:[]}; }
+  catch { return fallback(); }   // fichier absent : modèle dessiné à la main
+}
+const PAD_COLOR = 0x0b0b0e;   // teinte multipliée sur la texture (blanc = couleur d'origine)
+// le fichier déclare ses matières en alphaMode BLEND -> on voyait à travers ; opaque + découpe alpha à la place
+const solidPad = g => (g.rotation.y = Math.PI, g).traverse(   // le fichier regarde vers -z : on le retourne face caméra
+  o => { if (o.isMesh){ const m = o.material = o.material.clone();
+  m.transparent = false; m.opacity = 1; m.depthWrite = true; m.alphaTest = .5; m.color.setHex(PAD_COLOR); m.emissive.setHex(PAD_COLOR); m.envMapIntensity = .45; } });  // émissif sinon pavé tactile blanc ; reflets réduits sinon le noir tire au gris
+const blacken = g => g.traverse(o => { if (o.isMesh){ const m = o.material = o.material.clone();
+  m.color.set(0x1a1a1e); m.roughness = .5; m.metalness = 0; m.envMapIntensity = .7; } });
+const models = {
+  pad: stage(await load('models/dualsense.glb', buildController, solidPad), 3.1, -1.1),   // presque à plat, face vers le haut
+  hx:  stage(await load('models/headset.glb', buildHeadset, blacken), 2.75),
+};
+
+function resize(){ const w = canvas.clientWidth, h = canvas.clientHeight; renderer.setSize(w,h,false); cam.aspect = w/h; cam.updateProjectionMatrix(); }
+
+/* ---------------- données + UI ---------------- */
+const $ = id => document.getElementById(id);
+const DEV = [
+  {k:'pad', name:'Manette DualSense', link:'USB', icon:'i-pad', hours:7},
+  {k:'hx',  name:'HyperX Cloud III S', link:'2,4 GHz', icon:'i-hx', hours:120},
+];
+$('list').innerHTML = DEV.map(d => `
+  <div class="row" data-k="${d.k}" tabindex="0">
+    <svg class="ico" viewBox="0 0 24 24"><use href="#${d.icon}" fill="currentColor"/></svg>
+    <div class="meta"><b>${d.name}</b><span></span></div>
+    <div class="val"><span></span><span class="batt"><i></i></span></div>
+  </div>`).join('');
+const bolt = '<svg viewBox="0 0 24 24"><use href="#i-bolt" fill="currentColor"/></svg>';
+let sel = 'pad', state = {};
+
+function read(d){ return { pct:+$(d.k+'Pct').value, chg:$(d.k+'Chg').checked, on:$(d.k+'On').checked }; }
+function fmtH(h){ return h >= 1 ? `${Math.round(h)} h restantes` : `${Math.max(1,Math.round(h*60))} min restantes`; }
+
+function update(){
+  let min = 101;
+  for (const d of DEV){
+    const s = state[d.k] = read(d), low = s.on && s.pct <= 20;
+    $(d.k+'Out').textContent = s.pct + '%';
+    const row = document.querySelector(`.row[data-k="${d.k}"]`);
+    row.classList.toggle('low', low); row.classList.toggle('off', !s.on);
+    row.querySelector('.val span').textContent = s.on ? s.pct + ' %' : '—';
+    row.querySelector('.batt i').style.width = (s.on ? s.pct : 0) + '%';
+    s.txt = !s.on ? 'Déconnecté'
+      : s.chg ? `${bolt} ${s.pct >= 100 ? 'Chargé' : 'En charge'} · ${d.link}` : `${fmtH(d.hours*s.pct/100)} · ${d.link}`;
+    row.querySelector('.meta span').innerHTML = s.txt;
+    const c = !s.on ? OFF : low ? LOW : VIOLET;
+    models[d.k].glows.forEach(m => m.material.color.setHex(c));
+    if (s.on) min = Math.min(min, s.pct);
+  }
+  const has = min <= 100;
+  $('trayFill').setAttribute('width', has ? Math.max(1, 13.4*min/100) : 0);
+  $('trayFill').setAttribute('fill', has && min <= 20 ? 'var(--low)' : 'var(--violet)');
+  $('trayBtn').classList.toggle('warn', has && min <= 20);
+  select(sel);
+}
+
+function select(k){
+  sel = k; const d = DEV.find(x=>x.k===k), s = state[k];
+  document.querySelectorAll('.row').forEach(r => r.classList.toggle('sel', r.dataset.k === k));
+  $('heroName').textContent = d.name; $('heroSub').innerHTML = s.txt;
+  $('heroPct').innerHTML = s.on ? `${s.pct}<small>%</small>` : '—';
+  $('hero').classList.toggle('low', s.on && s.pct <= 20);
+  for (const [mk,m] of Object.entries(models)){
+    if (mk === k && !m.pivot.visible){ m.pivot.visible = true; m.pop = 0; }
+    if (mk !== k) m.pivot.visible = false;
+  }
+}
+document.querySelectorAll('.sim input').forEach(i => i.addEventListener('input', update));
+document.querySelectorAll('.row').forEach(r => { r.addEventListener('mouseenter', ()=>select(r.dataset.k)); r.addEventListener('focus', ()=>select(r.dataset.k)); });
+
+/* ---------------- survol ---------------- */
+const panel = $('panel'), btn = $('trayBtn'); let hideT, visible = false, pinned = false;
+function show(){ clearTimeout(hideT); if (!visible){ resize(); } panel.classList.add('show'); btn.classList.add('active'); visible = true; }
+function hide(){ if (pinned) return; clearTimeout(hideT);
+  hideT = setTimeout(()=>{ panel.classList.remove('show'); btn.classList.remove('active'); visible = false; }, 220); }
+for (const el of [btn, panel]){ el.addEventListener('mouseenter', show); el.addEventListener('mouseleave', hide); }
+btn.addEventListener('focus', show); btn.addEventListener('blur', hide);
+// clic : garde le panneau ouvert ; re-clic, clic ailleurs ou Échap : ferme
+btn.addEventListener('click', () => { pinned = !pinned; pinned ? show() : hide(); });
+document.addEventListener('pointerdown', e => { if (pinned && !panel.contains(e.target) && !btn.contains(e.target)){ pinned = false; hide(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && visible){ pinned = false; hide(); } });
+
+/* rendu uniquement quand le panneau est ouvert */
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = clock.getDelta(); if (!visible) return;
+  const m = models[sel];
+  if (!reduce) m.pivot.rotation.y += dt*.55;
+  m.pop = Math.min(1, (m.pop ?? 1) + dt*4); const e = 1 - Math.pow(1-m.pop, 3);
+  m.pivot.scale.setScalar(.88 + .12*e);
+  m.pivot.position.y = reduce ? 0 : Math.sin(clock.elapsedTime*1.5)*.05;
+  shadow.position.y = m.bottom - .12; shadow.material.opacity = .6 + Math.sin(clock.elapsedTime*1.5)*-.1;
+  renderer.render(scene, cam);
+});
+addEventListener('resize', resize);
+update();
+if (location.hash.startsWith('#open')){ pinned = true; show(); if (location.hash === '#open-hx') select('hx'); }
+</script>
+</body>
+</html>

@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Onyx Lame pleine</title>
+<style>
+@font-face{font-family:Inter;src:url(ui/fonts/inter.woff2) format("woff2");font-weight:100 900}
+:root{--bg:#0e0e10;--card:#18181b;--line:rgba(255,255,255,.07);--text:#f3f1f8;--muted:#8e8a99}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--text);font:14px/1.45 Inter,"Segoe UI",system-ui,sans-serif;padding:40px 16px 64px}
+main{max-width:1080px;margin:0 auto}
+h1{font-size:28px;font-weight:600;letter-spacing:-.02em}
+.lead{color:var(--muted);margin:6px 0 28px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.hero{display:grid;grid-template-columns:1fr 1fr}
+.hero div{display:grid;place-items:center;gap:8px;height:200px;background:#141416}
+.hero div:last-child{background:#e9e9ec}
+.hero svg{width:124px;height:124px}
+.hero3{display:grid;grid-template-columns:repeat(3,1fr);background:#141416;padding:22px 8px 14px}
+.hero3 div{display:grid;justify-items:center;gap:8px}
+.hero3 small{font-size:11px;color:var(--muted)}
+.lock{display:grid;gap:10px;padding:16px 18px;border-top:1px solid var(--line);background:#111113}
+.lock div{display:flex;align-items:center;gap:12px}
+.lock svg{width:40px;height:40px;flex:none}
+.wm{font:800 italic 26px Inter;letter-spacing:.06em}
+.sizes{display:flex;align-items:center;gap:14px;padding:12px 18px;border-top:1px solid var(--line)}
+.sizes span{color:var(--muted);font-size:12px;margin-right:auto;white-space:nowrap}
+.task{display:flex;align-items:center;gap:10px;height:34px;padding:0 12px;border-radius:8px;background:#202024;border:1px solid var(--line)}
+.task i{width:1px;height:16px;background:var(--line)}
+.task b{font-weight:500;font-size:11px;color:#cfccd6}
+.meta{padding:12px 18px 16px;border-top:1px solid var(--line)}
+.meta h2{font-size:15px;font-weight:600}
+.meta p{color:var(--muted);font-size:13px;margin-top:3px}
+.num{display:inline-block;min-width:24px;color:var(--muted);font-weight:500}
+</style>
+</head>
+<body>
+<main>
+  <h1>Lame pleine, dérivés</h1>
+  <p class="lead">La Lame pleine et huit dérivés. Chacun en blanc, violet et rouge, puis la version blanche avec le nom et aux vraies tailles.</p>
+  <div class="grid" id="grid"></div>
+</main>
+<script>
+const RED = '#e5132b', VIOLET = '#8b5cf6', C = 128;
+const P = (pts) => pts.map(p => p.map(v => v.toFixed(1)).join(',')).join(' ');
+const hex = (R, rot = -90) => Array.from({length:6}, (_, i) => { const a = (rot + 60*i)*Math.PI/180; return [C + R*Math.cos(a), C + R*Math.sin(a)]; });
+const ringPath = (R, r, rot) => `M${P(hex(R, rot)).replaceAll(' ', 'L')}Z M${P(hex(r, rot).reverse()).replaceAll(' ', 'L')}Z`;
+
+const TILE = id => `
+  <linearGradient id="${id}t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e1e23"/><stop offset="1" stop-color="#060607"/></linearGradient>
+  <linearGradient id="${id}f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#bdbdc8"/></linearGradient>`;
+const TILEBG = id => `<rect width="256" height="256" rx="58" fill="url(#${id}t)"/>
+  <rect x="1.5" y="1.5" width="253" height="253" rx="56.5" fill="none" stroke="#fff" stroke-opacity=".07" stroke-width="3"/>`;
+
+// anneau facetté : chaque face a son ton selon la lumière (haut gauche)
+function bevelRing(R, r, rot){
+  const o = hex(R, rot), i = hex(r, rot); let s = '';
+  for (let k = 0; k < 6; k++){
+    const n = (rot + 30 + 60*k)*Math.PI/180, l = .5 + .5*Math.cos(n - (-135*Math.PI/180));
+    const g = Math.round(150 + 105*l);
+    s += `<path d="M${P([o[k], o[(k+1)%6], i[(k+1)%6], i[k]]).replaceAll(' ', 'L')}Z" fill="rgb(${g},${g},${g+4})"/>`;
+  }
+  return s;
+}
+
+/* coupe : tout est dessiné dans un repère tourné de th, où la coupe est horizontale.
+   La moitié haute glisse de -s, la basse de +s, l'écart vaut g ; deco = ce qu'on met dans la coupe. */
+function sliced(id, shape, {th = -40, g = 14, s = 0, deco = ''} = {}){
+  return `
+  <clipPath id="${id}a"><rect x="-200" y="-300" width="656" height="${428 - g/2}"/></clipPath>
+  <clipPath id="${id}b"><rect x="-200" y="${C + g/2}" width="656" height="400"/></clipPath>
+  </defs>
+  <g transform="rotate(${th} ${C} ${C})">
+    <g clip-path="url(#${id}a)"><g transform="translate(${-s} 0)"><g transform="rotate(${-th} ${C} ${C})">${shape}</g></g></g>
+    <g clip-path="url(#${id}b)"><g transform="translate(${s} 0)"><g transform="rotate(${-th} ${C} ${C})">${shape}</g></g></g>
+    ${deco}
+  </g>`;
+}
+const line = (acc, w = 3.5, x1 = 26, x2 = 230) => `<rect x="${x1}" y="${C - w/2}" width="${x2 - x1}" height="${w}" fill="${acc}"/>`;
+const blade = (acc, w = 9, x1 = 14, x2 = 242) => `<path d="M${x1} ${C}L${C} ${C - w/2}L${x2} ${C}L${C} ${C + w/2}Z" fill="${acc}"/>`;
+
+const WHITE = '#ffffff';
+const R = (id, R_ = 94, r = 50, rot = -90) => `<path fill-rule="evenodd" fill="url(#${id}f)" d="${ringPath(R_, r, rot)}"/>`;
+const DARK = id => `<linearGradient id="${id}d" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5a5a66"/><stop offset=".5" stop-color="#2a2a31"/><stop offset="1" stop-color="#3c3c46"/></linearGradient>`;
+const V = [
+ ['Lame pleine', 'L’original n° 4 de la série précédente : lame effilée dans la coupe, pointue aux deux bouts.',
+  (id, acc) => `<defs>${TILE(id)}` + sliced(id, R(id), {g:20, s:3, deco: blade(acc, 11)})],
+ ['Lame épaisse', 'Coupe plus large, lame plus massive. Se lit mieux en tout petit (barre des tâches).',
+  (id, acc) => `<defs>${TILE(id)}` + sliced(id, R(id, 96, 48), {g:28, s:3, deco: blade(acc, 17, 10, 246)})],
+ ['Lame glissée', 'Les moitiés glissent fort le long de la lame : on sent le coup qui vient de trancher.',
+  (id, acc) => `<defs>${TILE(id)}` + sliced(id, R(id), {g:20, s:11, deco: blade(acc, 11)})],
+ ['Lame de bord à bord', 'La lame traverse toute l’icône, d’un coin à l’autre.',
+  (id, acc) => `<defs>${TILE(id)}` + sliced(id, R(id, 88, 46), {g:20, s:3, deco: blade(acc, 11, -6, 262)})],
+ ['Lame couchée', 'Hexagone posé à plat, lame plus raide. Silhouette plus large.',
+  (id, acc) => `<defs>${TILE(id)}` + sliced(id, R(id, 98, 54, 0), {th:-58, g:20, s:4, deco: blade(acc, 11)})],
+ ['Lame d’acier', 'Anneau en métal facetté (chaque face a son reflet) et lame pleine : effet 3D usiné.',
+  (id, acc) => `<defs>${TILE(id)}` + sliced(id, bevelRing(96, 50, -90), {g:20, s:3, deco: blade(acc, 11)})],
+ ['Lame inversée', 'La coupe part dans l’autre sens (haut gauche vers bas droite).',
+  (id, acc) => `<defs>${TILE(id)}` + sliced(id, R(id), {th:40, g:20, s:3, deco: blade(acc, 11)})],
+ ['Anneau sombre', 'L’anneau en métal foncé, la lame seule en lumière : la couleur prend toute la place.',
+  (id, acc) => `<defs>${TILE(id)}${DARK(id)}` + sliced(id, `<path fill-rule="evenodd" fill="url(#${id}d)" d="${ringPath(94, 50, -90)}"/>`, {g:20, s:3, deco: blade(acc, 12)})],
+ ['Double lame', 'Deux lames parallèles, la seconde plus fine : un coup en deux temps.',
+  (id, acc) => `<defs>${TILE(id)}
+   <mask id="${id}m"><rect width="256" height="256" fill="#fff"/><g transform="rotate(-40 ${C} ${C})">
+     <rect x="-50" y="${C - 10}" width="356" height="20" fill="#000"/><rect x="-50" y="${C + 26}" width="356" height="12" fill="#000"/></g></mask></defs>
+   <path mask="url(#${id}m)" fill-rule="evenodd" fill="url(#${id}f)" d="${ringPath(94, 50, -90)}"/>
+   <g transform="rotate(-40 ${C} ${C})">${blade(acc, 11)}<g transform="translate(0 32)">${blade(acc, 6, 40, 216)}</g></g>`],
+];
+
+let uid = 0;
+// le fond de tuile doit passer avant le dessin : on l'insère juste après </defs>
+const icon = (fn, acc, size) => { const id = 'v' + (uid++), body = fn(id, acc), k = body.indexOf('</defs>') + 7;
+  return `<svg viewBox="0 0 256 256" width="${size}" height="${size}" aria-hidden="true">${body.slice(0, k)}${TILEBG(id)}${body.slice(k)}</svg>`; };
+
+document.getElementById('grid').innerHTML = V.map(([name, desc, fn], i) => `
+  <article class="card">
+    <div class="hero3"><div>${icon(fn, WHITE, 92)}<small>Blanc</small></div><div>${icon(fn, VIOLET, 92)}<small>Violet</small></div><div>${icon(fn, RED, 92)}<small>Rouge</small></div></div>
+    <div class="lock"><div>${icon(fn, WHITE, 40)}<span class="wm">ONYX</span></div></div>
+    <div class="sizes"><span>Tailles réelles</span>${icon(fn, WHITE, 32)}${icon(fn, WHITE, 16)}
+      <div class="task">${icon(fn, WHITE, 16)}<i></i><b>FRA</b><b>14:32</b></div></div>
+    <div class="meta"><h2><span class="num">${i + 1}</span>${name}</h2><p>${desc}</p></div>
+  </article>`).join('');
+</script>
+</body>
+</html>
