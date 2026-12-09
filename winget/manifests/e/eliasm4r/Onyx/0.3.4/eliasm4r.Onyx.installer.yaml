@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.9.0.schema.json
+PackageIdentifier: eliasm4r.Onyx
+PackageVersion: 0.3.4
+InstallerType: portable
+Commands:
+- onyx
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/eliasm4r/Onyx/releases/download/v0.3.4/Onyx-Windows.exe
+  InstallerSha256: 5211A0DE21375675F2C700E212985D9E223D023B6498310E3E07E0C65AC639BE
+ManifestType: installer
+ManifestVersion: 1.9.0
