@@ -8,7 +8,7 @@ OFF = 'off'
 
 def _drain(h):
     for _ in range(32):
-        if not h.read(128, 0):
+        if not h.read(128, 1):                               # 1 ms : read(…, 0) attend indéfiniment avec hidapi
             break
 
 
@@ -610,6 +610,7 @@ class Fake:
         self.queue += self.reply(list(b))
 
     def read(self, n, t):
+        assert t > 0, 'read(n, 0) waits forever with hidapi: it froze every vendor mouse (0.3.4)'
         return self.queue.pop(0) if self.queue else []
 
     def send_feature_report(self, b):

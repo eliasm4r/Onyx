@@ -7,7 +7,7 @@ import pystray, webview
 import devices as D
 from PIL import Image, ImageDraw, ImageFont
 
-VERSION, REPO = '0.3.4', 'eliasm4r/Onyx'
+VERSION, REPO = '0.3.5', 'eliasm4r/Onyx'
 POLL_S, POLL_OPEN_S = 5, 2                           # relecture : panneau fermé / ouvert (lecture HID ~quelques ms)
 LOW = (255, 77, 125)
 WIDTH = 320                                          # largeur du panneau en px CSS
@@ -110,12 +110,26 @@ def light_of(d):
     return settings['lights'].get(d['k'], {}).get('color')
 
 
+def migrate_key(old, new):
+    """Appareil passé à une nouvelle clé (ps5:0 -> MAC, corsair:2b11 -> nom) : ses réglages le suivent."""
+    if not old or old == new:
+        return
+    moved = False
+    for s in ('colors', 'names', 'lights', 'rates', 'tray', 'hidden'):
+        if old in settings[s] and new not in settings[s]:
+            settings[s][new] = settings[s].pop(old)
+            moved = True
+    if old in settings['order'] and new not in settings['order']:
+        settings['order'][settings['order'].index(old)] = new
+        moved = True
+    if moved:
+        save_settings()
+
+
 def devices():
     found = DEMO if IS_DEMO else D.scan()
     for d in found:
-        old = d.get('legacy')                        # couleur enregistrée avec l'ancienne clé (ps5:0) : on la reprend
-        if old in settings['colors'] and d['k'] not in settings['colors']:
-            settings['colors'][d['k']] = settings['colors'].pop(old)
+        migrate_key(d.get('legacy'), d['k'])
         seen[d['k']] = d
     now, p, out = {d['k'] for d in found}, prefs(), []
     for k in [k for k in seen if k.startswith('usb:') and k not in now]:   # « batterie non lisible » parti : rien à garder
@@ -1400,6 +1414,16 @@ def self_test():
     assert alerts(pad(5), dict(fl), dict(p, notify_critical=False), now=t + 205) == []   # notification désactivée
     assert alerts([dict(k='h', name='Casque', on=True, pct=None, chg=False)], fl, p, now=t) == ['Connecté : Casque']
     assert 'Onyx' in report([dict(k='a', type='ps5', orig='Pad', link='USB', pct=5, chg=False, on=True)])
+    # nouvelle clé d'un appareil : tous ses réglages suivent, rien n'écrase un réglage déjà posé sur la nouvelle
+    settings['names']['corsair:2b11'], settings['hidden']['corsair:2b11'], settings['order'] = 'Clavier', 'K65', ['x', 'corsair:2b11']
+    settings['colors']['corsair:k65'] = '#000000'
+    settings['colors']['corsair:2b11'] = '#ffffff'
+    migrate_key('corsair:2b11', 'corsair:k65')
+    assert settings['names']['corsair:k65'] == 'Clavier' and 'corsair:k65' in settings['hidden'] and settings['order'] == ['x', 'corsair:k65']
+    assert settings['colors']['corsair:k65'] == '#000000' and 'corsair:2b11' not in settings['names']
+    migrate_key(None, 'a')
+    for s in ('names', 'hidden', 'colors'):
+        settings[s].clear()
     # ordre de la liste : choisi d'abord, les autres ensuite dans leur ordre d'apparition
     settings['order'] = []
     pnl0 = Panel()

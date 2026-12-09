@@ -640,13 +640,14 @@ def read_corsair():
 
 def corsair_merge(devs):
     """Récepteur et câble du même appareil (« K65 PLUS Wireless » et « CORSAIR K65 PLUS WIRELESS Keyboard ») : une seule ligne,
-    celle qui a la batterie."""
+    celle qui a la batterie. Clé tirée du nom, la même quel que soit le côté qui répond : sinon, un scan où le câble
+    ne s'ouvre pas laisse le récepteur en ligne « déconnecté » à côté (Onyx garde les appareils déjà vus)."""
     out = {}
     for d in devs:
         key = re.sub(r'corsair|keyboard|mouse|receiver|dongle|gaming|\W', '', d['name'].lower())
         o = out.get(key)
         if o is None or o['pct'] is None and d['pct'] is not None:
-            out[key] = dict(d, chg=d['chg'] or bool(o and o['chg']))
+            out[key] = dict(d, k=f'corsair:{key}', legacy=d['k'], chg=d['chg'] or bool(o and o['chg']))
         else:
             o['chg'] = o['chg'] or d['chg']
     return list(out.values())
@@ -1490,7 +1491,8 @@ def self_test():
     k65 = [dev('corsair:2b07', 'keyboard', 'K65 PLUS Wireless', '@wireless', None, False, on=False),
            dev('corsair:2b11', 'keyboard', 'CORSAIR K65 PLUS WIRELESS Keyboard', '@wireless', 80, True)]
     m = corsair_merge(k65)
-    assert len(m) == 1 and m[0]['pct'] == 80 and m[0]['chg'] and m[0]['k'] == 'corsair:2b11'
+    assert len(m) == 1 and m[0]['pct'] == 80 and m[0]['chg'] and m[0]['k'] == 'corsair:k65pluswireless' and m[0]['legacy'] == 'corsair:2b11'
+    assert corsair_merge(k65[:1])[0]['k'] == m[0]['k']     # câble pas ouvert à ce scan : même ligne, pas un doublon
     assert cal_expect(True, 'begin', 'center') == {0x83: bytes.fromhex('83010101')}
     assert cal_expect(True, 'end', 'range') == {0x83: bytes.fromhex('83010202')}
     assert cal_expect(False, 'sample', 'center') == {0x91: bytes.fromhex('91010101'), 0x92: bytes.fromhex('920101ff')}
