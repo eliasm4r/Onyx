@@ -57,7 +57,7 @@ No account, no driver, no window in your way: one icon next to the clock.
 
 ## Install
 
-1. Download **`Onyx.exe`** from the [latest release](https://github.com/eliasm4r/Onyx/releases/latest).
+1. Download **`Onyx-Windows.exe`** from the [latest release](https://github.com/eliasm4r/Onyx/releases/latest).
 2. Put it wherever you like (for example `D:\Onyx`) and double-click it.
 3. The welcome panel lists the devices it found. Tick **Start with Windows** if you want it, then press **Done**.
 

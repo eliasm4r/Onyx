@@ -1,12 +1,12 @@
 """Onyx : batteries des manettes, casques, souris… dans la barre des tâches. Clic sur l'icône = panneau 3D (ui/panel.html).
 Les appareils sont relus toutes les 5 s (2 s panneau ouvert) ; le reste du temps tout dort."""
-import ctypes, faulthandler, json, os, platform, shutil, subprocess, sys, tempfile, threading, time, traceback, urllib.request, winreg
+import ctypes, faulthandler, hashlib, json, os, platform, shutil, subprocess, sys, tempfile, threading, time, traceback, urllib.request, winreg
 from ctypes import wintypes
 import pystray, webview
 import devices as D
 from PIL import Image, ImageDraw, ImageFont
 
-VERSION, REPO = '0.2.9', 'eliasm4r/Onyx'
+VERSION, REPO = '0.2.10', 'eliasm4r/Onyx'
 POLL_S, POLL_OPEN_S = 5, 2                           # relecture : panneau fermé / ouvert (lecture HID ~quelques ms)
 LOW = (255, 77, 125)
 WIDTH = 320                                          # largeur du panneau en px CSS
@@ -530,12 +530,18 @@ def check_update():
     if not rel:
         return
     v = rel['tag_name'].lstrip('v')
-    url = next((a['browser_download_url'] for a in rel.get('assets', []) if a.get('name', '').lower() == 'onyx.exe'), None)
-    update.update(v=v, url=url, page=rel.get('html_url') or f'https://github.com/{REPO}/releases/latest')
+    # Onyx-Windows.exe : nom que les versions <= 0.2.9 (installateur sans retour arrière) ne reconnaissent pas
+    assets = {a.get('name', '').lower(): a for a in rel.get('assets', [])}
+    asset = assets.get('onyx-windows.exe') or assets.get('onyx.exe') or {}
+    url = asset.get('browser_download_url')
+    update.update(v=v, url=url, sha=str(asset.get('digest') or '').removeprefix('sha256:').lower() or None, page=rel.get('html_url') or f'https://github.com/{REPO}/releases/latest')
     icon.update_menu()
     panel.push_state()                           # pas de notification Windows : l'écran du panneau et le menu suffisent
-    if prefs()['auto_install'] and getattr(sys, 'frozen', False) and url:
-        install_update(auto=True)                    # sans clic ; en cas d'échec, le bouton du panneau reste là
+    fails = settings.setdefault('update_fails', {})
+    if prefs()['auto_install'] and getattr(sys, 'frozen', False) and url and fails.get(v, 0) < 3:   # 3 échecs : bouton du panneau
+        if not install_update(auto=True):
+            fails[v] = fails.get(v, 0) + 1
+            save_settings()                    # sans clic ; en cas d'échec, le bouton du panneau reste là
 
 
 def stale_instances(exe):
@@ -568,7 +574,7 @@ def clear_old(exe):
             k32.CloseHandle(h)
     folder, name = os.path.split(exe)
     for f in os.listdir(folder or '.'):
-        if f.lower().startswith(name.lower() + '.old'):
+        if f.lower().startswith((name.lower() + '.old', name.lower() + '.bad')):
             try:
                 os.remove(os.path.join(folder, f))
             except OSError:
@@ -581,6 +587,23 @@ def old_name(exe):
     while os.path.exists(exe + ('.old' if n == 1 else f'.old{n}')):
         n += 1
     return exe + ('.old' if n == 1 else f'.old{n}')
+
+
+def swap_in(exe, tries=20, wait=.5):
+    """Met Onyx.exe.new à la place d'Onyx.exe ; l'ancien est mis de côté (Windows laisse renommer un .exe en cours).
+    L'antivirus verrouille souvent le .exe qui vient d'être téléchargé : on réessaie ~10 s. Si ça échoue quand même,
+    l'ancien reprend sa place : il doit toujours rester un Onyx.exe (sinon le raccourci ne lance plus rien)."""
+    old = old_name(exe)
+    os.replace(exe, old)
+    for i in range(tries):
+        try:
+            os.replace(exe + '.new', exe)
+            return old
+        except OSError:
+            if i == tries - 1:
+                os.replace(old, exe)                 # retour à l'ancienne version
+                raise
+            time.sleep(wait)
 
 
 def install_update(auto=False):
@@ -596,9 +619,11 @@ def install_update(auto=False):
         with open(exe + '.new', 'rb') as f:
             if f.read(2) != b'MZ' or os.path.getsize(exe + '.new') < 1_000_000:
                 raise OSError('not an exe')
+            f.seek(0)
+            if update.get('sha') and hashlib.sha256(f.read()).hexdigest() != update['sha']:
+                raise OSError('checksum mismatch')   # téléchargement tronqué ou abîmé : jamais installé
         clear_old(exe)
-        os.replace(exe, old_name(exe))               # Windows laisse renommer un .exe en cours d'exécution
-        os.replace(exe + '.new', exe)
+        old = swap_in(exe)
     except Exception:                                # réseau, antivirus, dossier protégé… : téléchargement à la main
         D.LOG.append(f'update failed: {sys.exc_info()[1]!r}')
         log(f'update to {update.get("v")} failed: {sys.exc_info()[1]!r}')
@@ -612,15 +637,40 @@ def install_update(auto=False):
         os.startfile(update['page'])
         return False
     log(f'updated to {update.get("v")}, restarting')
-    relaunch(exe, '--updated')
+    if not new_version_started(exe, old):
+        return False                                 # l'ancienne version a repris sa place et continue de tourner
     quit_app()
     return True
+
+
+def new_version_started(exe, old, within=8):
+    """Lance la nouvelle version et surveille ses premières secondes. Si elle s'arrête sur une erreur,
+    l'ancienne reprend sa place (celle-ci, qui tourne toujours) : il reste toujours un Onyx qui marche."""
+    global MUTEX
+    try:
+        p = relaunch(exe, '--updated')
+        end = time.time() + within
+        while p.poll() is None and time.time() < end:
+            time.sleep(.2)
+        if p.returncode in (None, 0):                # tourne encore, ou a passé la main à un Onyx déjà ouvert
+            return True
+        why = f'exit code {p.returncode}'
+    except OSError:
+        why = repr(sys.exc_info()[1])
+    log(f'new version stopped right after starting ({why}): previous version put back')
+    try:
+        os.replace(exe, exe + '.bad')
+        os.replace(old, exe)
+    except OSError:
+        log(f'could not put the previous version back: {sys.exc_info()[1]!r}')
+    MUTEX = ctypes.windll.kernel32.CreateMutexW(None, False, r'Local\OnyxBattery')
+    return False
 
 
 def relaunch(exe, *args):
     ctypes.windll.kernel32.CloseHandle(MUTEX)       # le nouveau ne doit pas se croire déjà lancé
     # nouveau processus indépendant : sinon il réutilise le dossier _MEI de l'ancien, que l'ancien ne peut plus supprimer
-    subprocess.Popen([exe, '--startup', *args], env=dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT='1'), cwd=os.path.dirname(exe),
+    return subprocess.Popen([exe, '--startup', *args], env=dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT='1'), cwd=os.path.dirname(exe),
                      close_fds=True, creationflags=0x00000008 | 0x00000200)   # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
 
 
@@ -1027,6 +1077,28 @@ def on_closing():
 def self_test():
     global settings
     D.self_test()
+    d = tempfile.mkdtemp()
+    exe = os.path.join(d, 'Onyx.exe')
+    real, fails = os.replace, [0]
+    def flaky(a, b):                                 # .new verrouillé (antivirus) pendant `fails` essais
+        if a.endswith('.new') and fails[0] > 0:
+            fails[0] -= 1
+            raise PermissionError('locked')
+        real(a, b)
+    try:
+        os.replace = flaky
+        for n, ok in ((3, True), (99, False)):
+            open(exe, 'w').write('old'); open(exe + '.new', 'w').write('new'); fails[0] = n
+            try:
+                swap_in(exe, tries=5, wait=0)
+            except OSError:
+                assert not ok
+            assert open(exe).read() == ('new' if ok else 'old')   # jamais sans Onyx.exe
+            for f in os.listdir(d):
+                os.remove(os.path.join(d, f))
+    finally:
+        os.replace = real
+        shutil.rmtree(d, ignore_errors=True)
     for pct, chg, light in ((5, False, False), (72, True, True), (100, False, False)):
         assert pct_icon(pct, chg, 20, light).getbbox()                # quelque chose est dessiné
     assert any(p[:3] == LOW[:3] for p in pct_icon(5, False, 20, False).getdata())          # sous le seuil : rouge
