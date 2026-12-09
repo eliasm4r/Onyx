@@ -115,6 +115,8 @@ settings, then quits; delete `Onyx.exe` afterwards.
 | Nintendo Switch Pro Controller, Joy-Con | USB, Bluetooth | 5 steps | yes |
 | HyperX Cloud III S Wireless | 2.4 GHz dongle | exact | yes |
 | SteelSeries, Logitech G, Corsair, Roccat… headsets | 2.4 GHz dongle, via [HeadsetControl](https://github.com/Sapd/HeadsetControl) | exact | yes |
+| Corsair wireless headsets, mice, keyboards (HS80, Virtuoso, Dark Core…) | Slipstream / 2.4 GHz receiver | exact | yes |
+| Any USB or wireless device that reports its battery the standard HID way | USB, 2.4 GHz | exact | no |
 | Other wireless headsets | 2.4 GHz dongle | shown by name, battery not readable | — |
 | Logitech wireless mice and keyboards | Lightspeed / Unifying receiver (HID++ 2.0) | exact | yes |
 | Razer wireless mice, keyboards, headsets | HyperSpeed dongle | exact | yes |

@@ -344,9 +344,159 @@ def unknown_headsets(hid_list, known):
         if vp in seen or not (HEADSET_WORDS.search(name) and WIRELESS_WORDS.search(name)):
             continue
         seen.add(vp)
-        out.append(dev(f'usb:{vp[0]:04x}:{vp[1]:04x}', 'headset', name, '@wireless', None, False, usb=vp))
+        out.append(dev(f'usb:{vp[0]:04x}:{vp[1]:04x}', 'headset', RECEIVER_SUFFIX.sub('', name) or name, '@wireless', None, False, usb=vp))
     return out
 
+
+
+# ---------------------------------------------------------------- Corsair sans fil (protocole « Bragi » : HS80, Virtuoso, HS55…)
+# Même protocole que le Virtuoso XT de HeadsetControl, ouvert à tous les récepteurs Corsair : interface 3, page 0xFF42.
+CORSAIR = 0x1B1C
+RECEIVER_SUFFIX = re.compile(r'\s*(gaming\s+)?(receiver|dongle)$', re.I)
+
+
+def parse_bragi(r, target):
+    """Valeur (uint32) d'une réponse GET ; None si ce n'est pas la réponse attendue ou si l'appareil refuse."""
+    if not r or len(r) < 8 or r[0] != 0x01 or r[1] != (0x00 if target == 0x08 else 0x01) or r[2] != 0x02:
+        return None
+    return int.from_bytes(bytes(r[4:8]), 'little') if r[3] == 0x00 else False   # False : réponse, mais propriété refusée
+
+
+def _bragi_get(h, target, prop, timeout=300):
+    for _ in range(32):                              # vide les rapports en attente (notifications)
+        if not h.read(64, 0):
+            break
+    h.write(bytes([0x02, target, 0x02, prop]).ljust(64, b'\0'))
+    for _ in range(8):
+        v = parse_bragi(h.read(64, timeout), target)
+        if v is not None:
+            return v
+    return None
+
+
+def corsair_battery(h):
+    """(pct, en charge) ou None si le casque est éteint. Cible 0x09 = casque derrière le récepteur, 0x08 = filaire."""
+    for target in (0x09, 0x08):
+        level = _bragi_get(h, target, 0x0F)          # batterie en dixièmes de %
+        if level is not None and level is not False and level <= 1000:
+            return level // 10, _bragi_get(h, target, 0x10) == 1   # état de charge : 1 = en charge
+    return None
+
+
+def read_corsair():
+    out, done = [], set()
+    for d in hid.enumerate(CORSAIR):
+        name = (d['product_string'] or '').strip()
+        if d['usage_page'] != 0xFF42 or d['interface_number'] != 3 or d['product_id'] in done                 or not (HEADSET_WORDS.search(name) or WIRELESS_WORDS.search(name)):   # pas les ventilateurs / Commander
+            continue
+        done.add(d['product_id'])
+        h = hid.device()
+        try:
+            h.open_path(d['path'])
+            b = corsair_battery(h)
+        except OSError:
+            LOG.append(traceback.format_exc())
+            continue
+        finally:
+            h.close()
+        kind = 'headset' if HEADSET_WORDS.search(name) else 'keyboard' if re.search(r'keyboard|k\d{2}', name, re.I) else 'mouse'
+        out.append(dev(f'corsair:{d["product_id"]:04x}', kind, RECEIVER_SUFFIX.sub('', name) or 'Corsair', '@wireless',
+                       b[0] if b else None, b[1] if b else False, on=b is not None, usb=(CORSAIR, d['product_id'])))
+    return out
+
+# ---------------------------------------------------------------- tout appareil HID qui annonce sa batterie (usages standard)
+# Generic Device Controls / Battery Strength (0x06:0x20), Battery System / AbsoluteStateOfCharge (0x85:0x65) : lus dans le
+# descripteur de rapports de l'appareil, puis dans le rapport feature ou input qui les contient.
+BATTERY_USAGES = {(0x06, 0x20), (0x85, 0x65)}
+
+
+def battery_fields(desc):
+    """Champs batterie d'un descripteur HID : [(type 'input'|'feature', report id, bit de début, taille en bits, min, max)]."""
+    out, g, stack, usages, umin, offsets, i = [], dict(page=0, size=0, count=0, rid=0, lmin=0, lmax=0), [], [], None, {}, 0
+    desc = bytes(desc)
+    while i < len(desc):
+        b = desc[i]
+        if b == 0xFE:                                  # élément long : ignoré
+            i += 3 + (desc[i + 1] if i + 1 < len(desc) else 0)
+            continue
+        n = (0, 1, 2, 4)[b & 3]
+        data = desc[i + 1:i + 1 + n]
+        v = int.from_bytes(data, 'little')
+        sv = int.from_bytes(data, 'little', signed=True) if n else 0
+        kind, tag = (b >> 2) & 3, b >> 4
+        i += 1 + n
+        if kind == 1:                                  # global
+            if tag == 0: g['page'] = v
+            elif tag == 1: g['lmin'] = sv
+            elif tag == 2: g['lmax'] = sv if sv >= g['lmin'] else v
+            elif tag == 7: g['size'] = v
+            elif tag == 8: g['rid'] = v
+            elif tag == 9: g['count'] = v
+            elif tag == 10: stack.append(dict(g))
+            elif tag == 11 and stack: g = stack.pop()
+        elif kind == 2:                                # local
+            full = lambda u: (u >> 16, u & 0xFFFF) if n == 4 else (g['page'], u)
+            if tag == 0: usages.append(full(v))
+            elif tag == 1: umin = full(v)
+            elif tag == 2 and umin: usages += [(umin[0], u) for u in range(umin[1], (full(v)[1]) + 1)][:64]
+        elif kind == 0:                                # main
+            if tag in (8, 11):                         # Input, Feature
+                t = 'input' if tag == 8 else 'feature'
+                key = (t, g['rid'])
+                start = offsets.get(key, 0)
+                for k in range(g['count']):
+                    u = usages[min(k, len(usages) - 1)] if usages else None
+                    if u in BATTERY_USAGES and not v & 1:  # pas un champ constant (bourrage)
+                        out.append((t, g['rid'], start + k * g['size'], g['size'], g['lmin'], g['lmax']))
+                offsets[key] = start + g['size'] * g['count']
+            if tag in (8, 9, 10, 11):
+                usages, umin = [], None
+    return out
+
+
+def battery_value(report, field):
+    """Pourcentage lu dans un rapport (octet 0 = report id) pour un champ de battery_fields ; None si illisible."""
+    t, rid, bit, size, lmin, lmax = field
+    payload = bytes(report[1:])                        # hidapi met toujours le report id (0 si non numéroté) en tête
+    if not report or report[0] != rid or (bit + size + 7) // 8 > len(payload):
+        return None
+    v = (int.from_bytes(payload, 'little') >> bit) & ((1 << size) - 1)
+    if lmax <= lmin or not lmin <= v <= lmax:
+        return None
+    return round(100 * (v - lmin) / (lmax - lmin))
+
+
+_fields = {}   # chemin HID -> champs batterie (lu une fois par appareil branché)
+
+
+def read_generic(known):
+    """Batterie standard de tout appareil HID qu'aucune autre source ne lit."""
+    out, done = [], set(known)
+    for d in hid.enumerate():
+        vp = (d['vendor_id'], d['product_id'])
+        if vp in done or _fields.get(d['path']) == []:   # déjà lu ailleurs, ou sans champ batterie : on ne l'ouvre plus
+            continue
+        h = hid.device()
+        try:
+            h.open_path(d['path'])
+            if d['path'] not in _fields:
+                _fields[d['path']] = battery_fields(h.get_report_descriptor())
+            for f in _fields[d['path']]:
+                nbytes = (f[2] + f[3] + 7) // 8 + 1
+                r = h.get_feature_report(f[1], nbytes) if f[0] == 'feature' else h.get_input_report(f[1], nbytes)
+                pct = battery_value(r, f) if r else None
+                if pct:                                # 0 : souvent « pas de batterie » (filaire)
+                    name = (d['product_string'] or '').strip() or f'{vp[0]:04x}:{vp[1]:04x}'
+                    kind = 'mouse' if (d['usage_page'], d['usage']) == (1, 2) else 'keyboard' if (d['usage_page'], d['usage']) == (1, 6) \
+                        else 'headset' if HEADSET_WORDS.search(name) else 'other'
+                    out.append(dev(f'hid:{vp[0]:04x}:{vp[1]:04x}', kind, RECEIVER_SUFFIX.sub('', name) or name, '@wireless', pct, False, usb=vp))
+                    done.add(vp)
+                    break
+        except (OSError, ValueError):
+            _fields.setdefault(d['path'], [])          # clavier / souris réservés par Windows : on ne réessaie pas
+        finally:
+            h.close()
+    return out
 
 # ---------------------------------------------------------------- Xbox (XInput)
 class XINPUT_BATTERY_INFORMATION(ctypes.Structure):
@@ -654,8 +804,8 @@ def read_razer():
 
 
 # ---------------------------------------------------------------- tout
-SOURCES = [read_playstation, read_switch, read_hyperx, read_headsetcontrol, read_xbox, read_logitech, read_razer, read_bluetooth]
-EVERY = {read_bluetooth: 30, read_headsetcontrol: 5}   # Windows met la valeur Bluetooth à jour lentement ; HeadsetControl = un processus
+SOURCES = [read_playstation, read_switch, read_hyperx, read_headsetcontrol, read_corsair, read_xbox, read_logitech, read_razer, read_bluetooth]
+EVERY = {read_bluetooth: 30, read_headsetcontrol: 5, read_corsair: 5}   # Windows met la valeur Bluetooth à jour lentement ; HeadsetControl = un processus
 _slow = {}
 
 
@@ -671,11 +821,22 @@ def scan():
                 res = []
             _slow[src] = (time.time(), res)
         out += res
+    t, res = _slow.get(read_generic, (0, []))
+    if time.time() - t > 30:                             # ouvre chaque appareil inconnu : pas plus d'une fois toutes les 30 s
+        try:
+            res = read_generic({d['usb'] for d in out if d.get('usb')})
+        except Exception:
+            LOG.append(traceback.format_exc())
+            res = []
+        _slow[read_generic] = (time.time(), res)
+    out += res
     try:
         out += unknown_headsets(hid.enumerate(), {d['usb'] for d in out if d.get('usb')})
     except Exception:
         LOG.append(traceback.format_exc())
     del LOG[:-20]
+    hc_usb = {d['usb'] for d in out if d['k'].startswith('hc:')}   # casque Corsair déjà lu par HeadsetControl : pas de doublon
+    out = [d for d in out if not (d['k'].startswith('corsair:') and d['usb'] in hc_usb)]
     if any(d['type'] == 'xbox' for d in out):            # manette Xbox vue en XInput : pas de doublon Bluetooth
         out = [d for d in out if not (d['k'].startswith('bt:') and d['type'] == 'xbox')]
     return out
@@ -741,6 +902,31 @@ def self_test():
     assert parse_battery_report(None, None, 0) is None and parse_battery_report(10, 0, 1) is None
     assert not Gamepad or (int(BatteryStatus.CHARGING), int(BatteryStatus.NOT_PRESENT)) == (3, 0)
     assert isinstance(read_xbox(), list)
+    # Corsair Bragi : réponses, cible, refus, faux appareil complet (notification parasite, casque à 76,4 % en charge)
+    ok = [0x01, 0x01, 0x02, 0x00] + list((764).to_bytes(4, 'little')) + [0] * 56
+    assert parse_bragi(ok, 0x09) == 764 and parse_bragi(ok, 0x08) is None and parse_bragi([], 0x09) is None
+    assert parse_bragi([0x01, 0x01, 0x02, 0x05] + [0] * 60, 0x09) is False
+    class FakeBragi:
+        def __init__(s, replies): s.replies, s.queue, s.sent = replies, [], []
+        def write(s, b): s.sent.append(bytes(b)); s.queue += [[0x01, 0x01, 0x12, 0, 1, 0, 0, 0], s.replies.get((b[1], b[3]), [])]
+        def read(s, n, t): return s.queue.pop(0) if s.queue else []
+    reply = lambda t, v: [0x01, 0x00 if t == 8 else 0x01, 0x02, 0x00] + list(v.to_bytes(4, 'little')) + [0] * 56
+    f = FakeBragi({(0x09, 0x0F): reply(9, 764), (0x09, 0x10): reply(9, 1)})
+    assert corsair_battery(f) == (76, True) and f.sent[0][:5] == bytes([0x02, 0x09, 0x02, 0x0F, 0x00]) and len(f.sent[0]) == 64
+    assert corsair_battery(FakeBragi({(0x08, 0x0F): reply(8, 1000), (0x08, 0x10): reply(8, 2)})) == (100, False)   # filaire
+    assert corsair_battery(FakeBragi({})) is None                       # récepteur seul, casque éteint
+    assert RECEIVER_SUFFIX.sub('', 'CORSAIR HS80 RGB Wireless Gaming Receiver') == 'CORSAIR HS80 RGB Wireless'
+    assert isinstance(read_corsair(), list)
+    # batterie HID standard : un octet de bourrage puis Battery Strength (0-255) dans le rapport feature 5
+    desc = bytes([0x05, 0x06, 0x85, 0x05, 0x15, 0x00, 0x26, 0xFF, 0x00, 0x75, 0x08, 0x95, 0x01, 0xB1, 0x03,
+                  0x09, 0x20, 0xB1, 0x02])
+    assert battery_fields(desc) == [('feature', 5, 8, 8, 0, 255)]
+    assert battery_value([5, 0xAA, 128], battery_fields(desc)[0]) == 50 and battery_value([6, 0, 128], battery_fields(desc)[0]) is None
+    desc = bytes([0x05, 0x85, 0x09, 0x65, 0x15, 0x00, 0x25, 0x64, 0x75, 0x08, 0x95, 0x01, 0x81, 0x02])   # AbsoluteStateOfCharge
+    assert battery_fields(desc) == [('input', 0, 0, 8, 0, 100)] and battery_value([0, 77], battery_fields(desc)[0]) == 77
+    assert battery_value([0, 150], battery_fields(desc)[0]) is None                # hors bornes
+    assert battery_fields(bytes([0x05, 0x01, 0x09, 0x02, 0xA1, 0x01, 0x75, 0x08, 0x95, 0x03, 0x81, 0x06, 0xC0])) == []   # souris sans batterie
+    assert isinstance(read_generic(set()), list)
     # Switch
     assert parse_switch([0x30, 0, 0x91]) == (100, True)    # 8 plein + en charge
     assert parse_switch([0x21, 0, 0x40]) == (40, False)

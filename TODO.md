@@ -22,7 +22,10 @@
 - [x] Xbox : % exact et état de charge via Windows.Gaming.Input (paquets pywinrt), XInput à 4 niveaux en secours — **à tester avec une vraie manette**
 - [x] Switch Pro, Joy-Con (8BitDo en mode Switch passe par le même code)
 - [x] Souris / claviers / casques Razer ; SteelSeries et Corsair : casques via HeadsetControl
-- [ ] Souris SteelSeries et Corsair — **sauté : protocole propre à chaque modèle, pas de matériel pour tester**
+- [x] Corsair sans fil (HS80, Virtuoso, souris et claviers Slipstream) : protocole Bragi lu directement — **à confirmer sur le HS80 du frère**
+- [x] Tout appareil HID qui annonce sa batterie de façon standard (Battery Strength / State of Charge)
+- [x] Lumière des manettes : blanc en premier (par défaut), sélecteur de couleur libre aux couleurs du thème
+- [ ] Souris SteelSeries — **sauté : protocole propre à chaque modèle, pas de matériel pour tester**
 - [x] Deux manettes du même type : clé = adresse MAC (les couleurs ne s'inversent plus)
 
 ## 4. Fonctionnalités

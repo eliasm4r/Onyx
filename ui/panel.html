@@ -7,10 +7,10 @@
      "Black XBOX Controller" CREATRBOI, "Wireless gaming headset with microphone" NABEEL619, "PC wireless mouse" che_be,
      "AirPods Pro" Jed Falcone, "Logitech mechanical gaming keyboard" BlackCube -->
 <style>
-:root{ --fg:255,255,255; --bg:#1c1c1f; --bg2:#2b2b30; --card:#26262a; --on:#141416; --hi:#fff; --icon:#e4e1ec;
+:root{ color-scheme:dark; --fg:255,255,255; --bg:#1c1c1f; --bg2:#2b2b30; --card:#26262a; --on:#141416; --hi:#fff; --icon:#e4e1ec;
   --low:#ff5c82; --ok:#6ccb5f; --fill:#ecebf1; --text:#f3f1f8; --muted:#8e8a99; --line:rgba(var(--fg),.06); }
 /* thème clair : mêmes règles, autres valeurs (classe posée par setState selon la préférence ou Windows) */
-:root.light{ --fg:0,0,0; --bg:#f4f4f7; --bg2:#ffffff; --card:#ffffff; --on:#ffffff; --hi:#000; --icon:#3a3744;
+:root.light{ color-scheme:light; --fg:0,0,0; --bg:#f4f4f7; --bg2:#ffffff; --card:#ffffff; --on:#ffffff; --hi:#000; --icon:#3a3744;
   --low:#d92f5a; --ok:#3f9f34; --fill:#4a4656; --text:#18171c; --muted:#6b6777; --line:rgba(0,0,0,.08); }
 *{box-sizing:border-box;margin:0}
 html,body{background:var(--bg);color:var(--text);overflow:hidden;user-select:none;cursor:default;
@@ -127,8 +127,11 @@ body.paged .page{display:block}
 .dots{display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:6px 0 4px}
 .dots button{width:20px;height:20px;padding:0;border:0;border-radius:50%;background:var(--c);cursor:pointer;box-shadow:inset 0 0 0 1px rgba(var(--fg),.2)}
 .dots button.on{box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px var(--text)}
-.dots button.none{background:conic-gradient(#ff4040,#ffd040,#40ff70,#40c0ff,#a040ff,#ff4040)}
-.dots input[type=color]{width:22px;height:22px;padding:0;border:0;background:none;cursor:pointer}
+.dots input[type=color]{-webkit-appearance:none;appearance:none;width:22px;height:22px;padding:0;border:0;border-radius:50%;cursor:pointer;
+  background:conic-gradient(#ff4040,#ffd040,#40ff70,#40c0ff,#a040ff,#ff4040);box-shadow:inset 0 0 0 1px rgba(var(--fg),.2)}
+.dots input[type=color]::-webkit-color-swatch-wrapper{padding:4px}
+.dots input[type=color]::-webkit-color-swatch{border:0;border-radius:50%}
+.dots input[type=color].on{box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px var(--text)}
 .dots.disabled{opacity:.35;pointer-events:none}
 .hint{font-size:11.5px;color:var(--muted);margin-top:2px}
 .btn{display:block;width:100%;margin-top:8px;padding:8px 10px;border:0;border-radius:8px;background:rgba(var(--fg),.07);color:var(--text);font:inherit;font-size:12.5px;text-align:left;cursor:pointer}
@@ -402,8 +405,8 @@ $('back').addEventListener('click', closePage);
 const toggle = (id, on, dis = false) => `<input type="checkbox" class="tg" id="${id}" ${on ? 'checked' : ''} ${dis ? 'disabled' : ''}>`;
 const opt = (label, ctl) => `<label class="opt"><span>${label}</span>${ctl}</label>`;
 const select_ = (id, items, cur) => `<select id="${id}">${cur === -1 ? '<option value="" disabled selected hidden>—</option>' : ''}${items.map(([v, n]) => `<option value="${esc(v)}" ${String(v) === String(cur) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
-const LIGHTS = [['#ff0000', 'c_red'], ['#ff6a00', 'c_orange'], ['#00d040', 'c_green'], ['#00c8ff', 'c_cyan'], ['#0040ff', 'c_blue'],
-                ['#8a2bff', 'c_purple'], ['#ff3cac', 'c_pink'], ['#ffffff', 'c_white']];
+const LIGHTS = [['#ffffff', 'c_white'], ['#ff0000', 'c_red'], ['#ff6a00', 'c_orange'], ['#00d040', 'c_green'], ['#00c8ff', 'c_cyan'], ['#0040ff', 'c_blue'],
+                ['#8a2bff', 'c_purple'], ['#ff3cac', 'c_pink']];   // blanc d'abord : couleur par défaut
 const PREF_GROUPS = [['p_general', ['autostart', 'auto_update']],
                      ['p_notifs', ['notify_low', 'notify_critical', 'notify_full', 'notify_connect', 'game_mode']],
                      ['p_display', ['red_dot', 'spin', 'show_off']], ['p_controllers', ['light_battery']]];
@@ -438,9 +441,8 @@ function renderPage(){
   if (d.pad){
     const auto = S.prefs.light_battery;
     h += `<h2>${t('light')}</h2><div class="dots ${auto ? 'disabled' : ''}" id="dLight">
-        <button class="none ${cfg.color ? '' : 'on'}" data-c="" title="—" aria-label="—"></button>` +
-      LIGHTS.map(([c, n]) => { n = S.t[n] ?? n; return `<button style="--c:${c}" data-c="${c}" title="${n}" aria-label="${n}" class="${cfg.color === c ? 'on' : ''}"></button>`; }).join('') +
-      `<input type="color" id="dPick" value="${cfg.color || '#ffffff'}" aria-label="${t('light')}"></div>` + (auto ? `<div class="hint">${t('light_follows')}</div>` : '');
+` + LIGHTS.map(([c, n]) => { n = S.t[n] ?? n; return `<button style="--c:${c}" data-c="${c}" title="${n}" aria-label="${n}" class="${(cfg.color || '#ffffff') === c ? 'on' : ''}"></button>`; }).join('') +
+      `<input type="color" id="dPick" value="${cfg.color || '#ffffff'}" class="${cfg.color && !LIGHTS.some(([c]) => c === cfg.color) ? 'on' : ''}" aria-label="${t('light')}"></div>` + (auto ? `<div class="hint">${t('light_follows')}</div>` : '');
     if (d.type === 'ps5'){
       h += opt(t('player_leds'), `<div class="seg" id="dPlayer">${[0, 1, 2, 3, 4].map(n =>
              `<button data-n="${n}" class="${(cfg.player ?? -1) === n ? 'on' : ''}" title="${n ? t('player', {n}) : t('off')}">${n || '–'}</button>`).join('')}</div>`) +
@@ -460,10 +462,11 @@ function renderPage(){
   b.innerHTML = h;
   const k = d.k, on = (id, ev, f) => $(id)?.addEventListener(ev, f);
   on('dName', 'change', e => api()?.rename(k, e.target.value));
-  on('dLight', 'click', e => { const x = e.target.closest('button'); if (!x) return; setLight(x.dataset.c || null); });
+  on('dLight', 'click', e => { const x = e.target.closest('button'); if (!x) return; setLight(x.dataset.c); });
   on('dPick', 'change', e => setLight(e.target.value));
   function setLight(c){ cfg.color = c; d.cfg = cfg; api()?.pad(k, 'color', c);
-    $('dLight').querySelectorAll('button').forEach(x => x.classList.toggle('on', (x.dataset.c || null) === c)); }
+    $('dLight').querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.c === c));
+    $('dPick').classList.toggle('on', !LIGHTS.some(([v]) => v === c)); $('dPick').value = c; }
   on('dPlayer', 'click', e => { const x = e.target.closest('button'); if (!x) return; cfg.player = +x.dataset.n; d.cfg = cfg; api()?.pad(k, 'player', cfg.player);
     $('dPlayer').querySelectorAll('button').forEach(y => y.classList.toggle('on', y === x)); });
   on('dMic', 'change', e => { cfg.mic = e.target.checked; d.cfg = cfg; api()?.pad(k, 'mic', cfg.mic); });

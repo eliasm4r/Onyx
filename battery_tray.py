@@ -6,7 +6,7 @@ import pystray, webview
 import devices as D
 from PIL import Image, ImageDraw
 
-VERSION, REPO = '0.2.1', 'eliasm4r/Onyx'
+VERSION, REPO = '0.2.2', 'eliasm4r/Onyx'
 POLL_S, POLL_OPEN_S = 5, 2                           # relecture : panneau fermé / ouvert (lecture HID ~quelques ms)
 LOW = (255, 77, 125)
 WIDTH = 320                                          # largeur du panneau en px CSS
