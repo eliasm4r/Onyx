@@ -68,7 +68,7 @@
 - [x] Scoop : `bucket/onyx.json` (checkver + autoupdate). winget : manifestes validés dans `winget/manifests/`. Installé par l'un ou l'autre, Onyx ne se met plus à jour lui-même
 - [x] Release v0.3.0 publiée (asset `Onyx-Windows.exe`, même fichier que le hash des manifestes)
 - [x] Panneau : fermeture immédiate en cliquant ailleurs, plus de clic ignoré pendant 0,4 s après une fermeture (clic sur l'icône reconnu par sa position)
-- [ ] Soumettre le manifeste winget à microsoft/winget-pkgs (`wingetcreate submit winget/manifests/e/eliasm4r/Onyx/0.3.0`) — **après la release, PR publique à ton nom : à faire par toi**
+- [x] ~~Soumettre winget 0.3.0~~ : remplacé par la 0.3.1 (section 6)
 
 ## 6. Version 0.3.1 : plantages, raccourci, mise à jour
 - [x] **Plantage** `0xc0000374` (tas corrompu) : hidapi n'est pas sûr entre fils, `hid_enumerate` / `hid_open_path` libèrent une variable d'erreur globale. Un verrou autour des deux dans devices.py. Reproduit : sans verrou le test plante à chaque fois, avec il passe
@@ -79,6 +79,7 @@
 - [x] **Quoi de neuf** refait : carte avec le logo et la version, sections (Nouveau / Mises à jour / Corrigé), puces en cartes, gras, boutons « Notes complètes » et « Compris », 6 langues
 - [x] Release v0.3.1, manifestes Scoop et winget 0.3.1
 - [ ] Soumettre winget (`wingetcreate submit winget/manifests/e/eliasm4r/Onyx/0.3.1`) — à faire par toi
+- [ ] **Frère : confirmer la 0.3.1** — encore en 0.3.0 à 18:50 (aucune ligne de mise à jour dans son log). Installée à la main pour tester : attendre une ligne `start 0.3.1` dans son onyx.log et plus aucun `0xc0000374` dans crash.log
 
 ## 7. Récupérer les logs à distance
 - [ ] Au lancement après une fermeture inattendue : notification « Onyx s'est fermé tout seul » avec un bouton qui copie le rapport (version, onyx.log, crash.log)
