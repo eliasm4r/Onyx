@@ -78,7 +78,7 @@
 - [x] « ça rename pas » chez le frère : `update to 0.2.9 failed: PermissionError` (fichier utilisé par un autre processus, l'antivirus) en 0.2.8. Réglé depuis la 0.2.10 (nouvel essai pendant ~10 s) : son passage 0.2.10 → 0.3.0 a marché
 - [x] **Quoi de neuf** refait : carte avec le logo et la version, sections (Nouveau / Mises à jour / Corrigé), puces en cartes, gras, boutons « Notes complètes » et « Compris », 6 langues
 - [x] Release v0.3.1, manifestes Scoop et winget 0.3.1
-- [ ] Soumettre winget (`wingetcreate submit winget/manifests/e/eliasm4r/Onyx/0.3.2`) — à faire par toi
+- [ ] Soumettre winget (`wingetcreate submit winget/manifests/e/eliasm4r/Onyx/0.3.3`) — à faire par toi
 - [ ] **Frère : confirmer la 0.3.1** — encore en 0.3.0 à 18:50 (aucune ligne de mise à jour dans son log). Installée à la main pour tester : attendre une ligne `start 0.3.1` dans son onyx.log et plus aucun `0xc0000374` dans crash.log
 
 ## 7. Récupérer les logs à distance
