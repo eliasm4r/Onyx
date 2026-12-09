@@ -90,7 +90,7 @@
 - [x] **K65 PLUS sans batterie** : Bragi sans numéro de rapport (`00 09 02 0f`, 65 octets) ajouté ; claviers et souris l'essaient d'abord, l'autre forme seulement si l'appareil a répondu. Testé sur ses réponses d'erreur `00 02 03` — **à confirmer chez le cousin** (et `open failed` sur `2b11` en câble reste inexpliqué)
 - [x] Un appareil qui répond mais sans batterie lisible ne doit pas s'afficher « Déconnecté » (en pratique : fusion, la ligne lisible gagne)
 - [x] **Souris VXE MAD R+** (`373b:1040`, 8K) : protocole = la trame Kysona 17 octets déjà gérée (`08 04`, % octet 6, charge octet 7). Ajoutés : MAD R 8K `1040`, 1K `104D`, câble `103F`, R1 SE `10C9` ; sans la commande 03, endormie = tension nulle ; nom « VXE MAD R ». Testé sur une réponse réelle — **à confirmer chez le cousin**
-- [ ] **Cousin : tester la 0.3.2** et renvoyer « Copier le rapport » (souris VXE MAD R+ et clavier K65 PLUS, en câble et sans fil)
+- [x] **Cousin : tester la 0.3.2** (fait en 0.3.4 / 0.3.5) et renvoyer « Copier le rapport » (souris VXE MAD R+ et clavier K65 PLUS, en câble et sans fil)
 
 ## 9. Plus d'appareils de niche (2026-12-09)
 - [x] Lot 1 : ASUS ROG (souris, claviers, Omni / SpeedNova, Pelta, Delta II, Cetra Open), MSI VERSA 300 ELITE / GM31, ZOWIE EC-CW, VAXEE, Ninjutso Sora V2 / Ten, Endgame Gear 4k, NZXT Lift Elite, Cooler Master MM712 / MM731, récepteurs Rongyuan (Attack Shark, Ajazz, MonsGeek, Akko… 80 récepteurs) ; câble + dongle du même modèle = une ligne
@@ -129,4 +129,4 @@ Constat : sur un portable avec du Bluetooth, les appareils appairés mais étein
 ## 13. Cousin : rapport 0.3.4 (2026-12-09)
 - [x] **Souris VXE MAD R+ toujours absente** : `read_vendors: disabled (stuck), never finished`. Cause : `_drain()` de vendors.py lisait avec `read(128, 0)`, et avec hidapi 0 = attente infinie ; la 1re lecture sans rapport en attente bloquait tout le lecteur des marques de niche (toutes les souris de vendors.py, pas que VXE). Passé à 1 ms ; le faux appareil des tests refuse maintenant un délai 0 (le test échouait avant le correctif)
 - [x] **K65 PLUS** : lu en câble (99 %, en charge) ; le récepteur restait en ligne « déconnecté » (rangée dans le groupe replié, d'où « il n'apparaît pas 2x ») car un scan où le câble ne s'ouvre pas (`open failed`) le gardait sous sa propre clé. Clé Corsair tirée du nom (`corsair:k65pluswireless`), réglages repris de l'ancienne clé (`migrate_key` : nom, couleur, masqué, ordre…)
-- [ ] **Cousin : tester la 0.3.5** (souris VXE MAD R+ en 8K) et renvoyer le rapport
+- [x] **Cousin : 0.3.5 testée, ça marche** (souris VXE MAD R+ 8K, clavier K65 PLUS) ; marqués *tested* dans le README / site

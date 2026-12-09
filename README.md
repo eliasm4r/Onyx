@@ -113,13 +113,13 @@ settings, then quits; delete `Onyx.exe` afterwards.
 
 | Family | Connection | Level | Charging |
 |---|---|---|---|
-| PlayStation DualSense, DualSense Edge | USB, Bluetooth | 10 % steps | yes |
-| PlayStation DualShock 4 | USB, Bluetooth, Sony wireless adapter | 10 % steps | yes |
+| PlayStation DualSense (tested), DualSense Edge | USB, Bluetooth | 10 % steps | yes |
+| PlayStation DualShock 4 (tested) | USB, Bluetooth, Sony wireless adapter | 10 % steps | yes |
 | Xbox controllers | Xbox Wireless, Bluetooth (Windows.Gaming.Input) | exact (4 steps on older setups, through XInput) | yes |
 | Nintendo Switch Pro Controller, Joy-Con | USB, Bluetooth | 5 steps | yes |
-| HyperX Cloud III S Wireless | 2.4 GHz dongle | exact | yes |
+| HyperX Cloud III S Wireless (tested) | 2.4 GHz dongle | exact | yes |
 | SteelSeries, Logitech G, Corsair, Roccat… headsets | 2.4 GHz dongle, via [HeadsetControl](https://github.com/Sapd/HeadsetControl) | exact | yes |
-| Corsair wireless headsets, mice, keyboards (HS80, Virtuoso, Dark Core, K65 PLUS…) | Slipstream / 2.4 GHz receiver | exact | yes |
+| Corsair wireless headsets, mice, keyboards (HS80, Virtuoso, Dark Core, K65 PLUS (tested)…) | Slipstream / 2.4 GHz receiver | exact | yes |
 | Any USB or wireless device that reports its battery the standard HID way | USB, 2.4 GHz | exact | no |
 | Other wireless headsets (recognised by their USB or Windows audio name) | 2.4 GHz dongle | shown by name, battery not readable | — |
 | Logitech wireless mice, keyboards and G headsets (G Pro X 2, G Pro Wireless, G502 X, G305, MX Master, MX Anywhere, G733, G435…) | Lightspeed / Bolt / Unifying receiver (HID++ 2.0) | exact (headsets: from the battery voltage) | yes |
@@ -129,7 +129,7 @@ settings, then quits; delete `Onyx.exe` afterwards.
 | Razer Nari Ultimate, Barracuda X (first dongle) | 2.4 GHz dongle | exact | yes |
 | Glorious Model O / D wireless, Lamzu, WLMouse, Hitscan | 2.4 GHz, USB | exact | yes |
 | HyperX Pulsefire Haste, Haste 2, Haste 2 Core / Mini, Dart | 2.4 GHz, USB | exact | yes |
-| Redragon, VXE / ATK R1, VXE MAD R / MAD R+, Attack Shark R11, Pulsar XS-1, G-Wolves, HECATE (Compx receivers) | 2.4 GHz | exact | yes |
+| Redragon, VXE / ATK R1, VXE MAD R / MAD R+ (tested), Attack Shark R11, Pulsar XS-1, G-Wolves, HECATE (Compx receivers) | 2.4 GHz | exact | yes |
 | ASUS ROG wireless mice (Keris, Harpe, Gladius, Chakram…), keyboards (Azoth, Falchion, Strix Scope), Pelta / Delta II headsets, Cetra Open | 2.4 GHz, Omni / SpeedNova receiver, USB | exact | yes |
 | Attack Shark, Ajazz, MonsGeek, Akko and other mice and keyboards on Rongyuan receivers | 2.4 GHz | exact | no |
 | MSI VERSA 300 ELITE, Clutch GM31 | 2.4 GHz, USB | exact | yes |
@@ -153,7 +153,8 @@ settings, then quits; delete `Onyx.exe` afterwards.
 Devices seen once stay in the list, greyed out, after they are turned off.
 Bluetooth devices that are paired but not connected (earbuds in their case, for example) show as disconnected,
 not with the last battery level Windows remembers.
-Most gaming-mouse brands in the middle of the table have not been tested with Onyx on real hardware yet.
+Devices marked *tested* have been checked on real hardware. Most other gaming-mouse brands in the table have not been tested yet:
+if yours reads wrong, use **Report a problem on GitHub** in the right-click menu.
 
 ## FAQ
 
