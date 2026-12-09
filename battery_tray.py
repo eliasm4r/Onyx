@@ -6,7 +6,7 @@ import pystray, webview
 import devices as D
 from PIL import Image, ImageDraw
 
-VERSION, REPO = '0.2.0', 'eliasm4r/Onyx'
+VERSION, REPO = '0.2.1', 'eliasm4r/Onyx'
 POLL_S, POLL_OPEN_S = 5, 2                           # relecture : panneau fermé / ouvert (lecture HID ~quelques ms)
 LOW = (255, 77, 125)
 WIDTH = 320                                          # largeur du panneau en px CSS
@@ -630,6 +630,7 @@ class TrayIcon(pystray.Icon):
 
 # ---------------------------------------------------------------- boucle
 refresh = threading.Event()
+stopping = threading.Event()   # Quitter : la boucle doit finir, sinon le processus (et son verrou) survit sans fenêtre
 
 
 def alerts(devs, flags, p, first=False, now=None):
@@ -676,7 +677,7 @@ def poll_loop():
     if prefs()['auto_update'] and not IS_DEMO:
         threading.Thread(target=check_update, daemon=True).start()
     flags, first, pending = {}, True, []
-    while True:
+    while not stopping.is_set():
         devs = devices()
         p = prefs()
         apply_lights(devs)
@@ -695,6 +696,8 @@ def poll_loop():
 
 
 def quit_app():
+    stopping.set()
+    refresh.set()                                    # réveille la boucle tout de suite
     icon.stop()
     window.destroy()
 
