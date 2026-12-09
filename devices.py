@@ -2,7 +2,7 @@
 {k: id stable, type: ps5|ps4|xbox|switch|headset|mouse|keyboard|earbuds|other, name, link, pct, chg, on, hours, ...}
 pct peut valoir None (appareil trouvé mais batterie illisible). Un nom ou une liaison qui commence par @ est une clé de traduction.
 Une source qui plante ne casse jamais les autres (voir scan())."""
-import ctypes, json, os, re, subprocess, sys, time, traceback, uuid, zlib
+import ctypes, json, os, re, subprocess, sys, threading, time, traceback, uuid, zlib
 from ctypes import wintypes
 import hid
 import vendors
@@ -470,6 +470,9 @@ def battery_value(report, field):
 _fields = {}   # chemin HID -> champs batterie (lu une fois par appareil branché)
 
 
+_generic_at = [None]   # appareil que read_generic est en train de lire
+
+
 def read_generic(known):
     """Batterie standard de tout appareil HID qu'aucune autre source ne lit."""
     out, done = [], set(known)
@@ -477,6 +480,7 @@ def read_generic(known):
         vp = (d['vendor_id'], d['product_id'])
         if vp in done or _fields.get(d['path']) == []:   # déjà lu ailleurs, ou sans champ batterie : on ne l'ouvre plus
             continue
+        _generic_at[0] = d['path']
         h = hid.device()
         try:
             h.open_path(d['path'])
@@ -971,29 +975,61 @@ def read_vendors():
 SOURCES = [read_playstation, read_switch, read_hyperx, read_headsetcontrol, read_corsair, read_steelseries, read_blackshark, read_xbox, read_logitech, read_razer, read_vendors, read_bluetooth]
 EVERY = {read_bluetooth: 30, read_headsetcontrol: 5, read_corsair: 5, read_steelseries: 5, read_blackshark: 5, read_vendors: 5}   # Windows met la valeur Bluetooth à jour lentement ; HeadsetControl = un processus
 _slow = {}
+_jobs, _dead = {}, set()   # lectures en cours (fils), sources abandonnées car bloquées
+WAIT_S, STUCK_S = 4, 20    # attente max d'un tour de scan ; au-delà de STUCK_S une lecture est jugée bloquée
 
 
-def scan():
-    out = []
-    for src in SOURCES:
-        t, res = _slow.get(src, (0, []))
-        if src not in EVERY or time.time() - t > EVERY[src]:
-            try:
-                res = src()
-            except Exception:
-                LOG.append(traceback.format_exc())
-                res = []
-            _slow[src] = (time.time(), res)
-        out += res
-    t, res = _slow.get(read_generic, (0, []))
-    if time.time() - t > 30:                             # ouvre chaque appareil inconnu : pas plus d'une fois toutes les 30 s
+def _start(key, fn):
+    """Lance fn dans son propre fil : une requête HID sans réponse (Windows n'a pas de délai) ne bloque que ce fil."""
+    def run():
         try:
-            res = read_generic({d['usb'] for d in out if d.get('usb')})
+            res = fn()
         except Exception:
             LOG.append(traceback.format_exc())
             res = []
-        _slow[read_generic] = (time.time(), res)
-    out += res
+        _slow[key] = (time.time(), res)
+    t = threading.Thread(target=run, daemon=True, name=getattr(key, '__name__', str(key)))
+    t.started = time.time()
+    _jobs[key] = t
+    t.start()
+
+
+def _due(key, every):
+    job = _jobs.get(key)
+    if key in _dead or job and job.is_alive():
+        return False
+    return time.time() - _slow.get(key, (0, []))[0] > every
+
+
+def _watch(keys):
+    deadline = time.time() + WAIT_S
+    for k in keys:
+        if k in _jobs:
+            _jobs[k].join(max(0, deadline - time.time()))
+    for k, job in list(_jobs.items()):
+        if job.is_alive() and time.time() - job.started > STUCK_S:
+            del _jobs[k]
+            if k is read_generic and _generic_at[0]:   # l'appareil muet est écarté, la lecture standard repart sans lui
+                _fields[_generic_at[0]] = []
+                LOG.append(f'stuck: read_generic on {_generic_at[0]!r}, skipped from now on')
+            else:
+                _dead.add(k)
+                LOG.append(f'stuck: {job.name}, disabled until restart')
+
+
+def scan():
+    for src in SOURCES:
+        if _due(src, EVERY.get(src, 0)):
+            _start(src, src)
+    _watch(SOURCES)
+    out = []
+    for src in SOURCES:
+        out += _slow.get(src, (0, []))[1]
+    known = {d['usb'] for d in out if d.get('usb')}
+    if _due(read_generic, 30):                       # ouvre chaque appareil inconnu : pas plus d'une fois toutes les 30 s
+        _start(read_generic, lambda: read_generic(known))
+    _watch([read_generic])
+    out += _slow.get(read_generic, (0, []))[1]
     try:
         out += unknown_headsets(hid.enumerate(), {d['usb'] for d in out if d.get('usb')})
     except Exception:
@@ -1125,6 +1161,25 @@ def self_test():
                   n(b'c', 'Vieille souris', 40)])
     assert [(d['name'], d['pct'], d['on']) for d in m] == [('AirPods Hands-Free', 70, False), ('Stealth 500X Hands-Free', 100, True),
                                                           ('Vieille souris', 40, True)]
+    # scan : une source qui ne répond jamais ne bloque pas les autres, puis est abandonnée
+    global WAIT_S, STUCK_S
+    saved = SOURCES[:], EVERY.copy(), WAIT_S, STUCK_S
+    gate = threading.Event()
+    hang = lambda: gate.wait() and []
+    ok_src = lambda: [dev('t:ok', 'mouse', 'Ok', 'USB', 50, False)]
+    SOURCES[:], WAIT_S, STUCK_S = [hang, ok_src], .3, .5
+    EVERY.clear()
+    t0 = time.time()
+    assert [d['k'] for d in scan() if d['k'].startswith('t:')] == ['t:ok'] and time.time() - t0 < 5
+    time.sleep(.6)
+    scan()
+    assert hang in _dead and any('stuck' in m for m in LOG)
+    gate.set()
+    SOURCES[:], WAIT_S, STUCK_S = saved[0], saved[2], saved[3]
+    EVERY.update(saved[1])
+    _dead.discard(hang)
+    _jobs.pop(hang, None); _jobs.pop(ok_src, None); _slow.pop(hang, None); _slow.pop(ok_src, None)
+    del LOG[:]
     # Switch
     assert parse_switch([0x30, 0, 0x91]) == (100, True)    # 8 plein + en charge
     assert parse_switch([0x21, 0, 0x40]) == (40, False)

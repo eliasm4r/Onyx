@@ -1,6 +1,6 @@
 """Onyx : batteries des manettes, casques, souris… dans la barre des tâches. Clic sur l'icône = panneau 3D (ui/panel.html).
 Les appareils sont relus toutes les 5 s (2 s panneau ouvert) ; le reste du temps tout dort."""
-import ctypes, json, os, platform, shutil, subprocess, sys, tempfile, threading, time, urllib.request, winreg
+import ctypes, json, os, platform, shutil, subprocess, sys, tempfile, threading, time, traceback, urllib.request, winreg
 from ctypes import wintypes
 import pystray, webview
 import devices as D
@@ -708,25 +708,33 @@ def busy():
     return ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(st)) == 0 and st.value in (2, 3, 4)
 
 
+def poll_once(flags, first, pending):
+    devs = devices()
+    p = prefs()
+    apply_lights(devs)
+    icon.icon = make_icon(devs, p['low'] if p['red_dot'] else None)
+    icon.title = tooltip(devs)
+    panel.push(devs)
+    msgs = alerts(devs, flags, p, first)
+    if msgs and p['game_mode'] and busy():
+        return pending + msgs                        # résumé à la sortie du jeu
+    if msgs or pending and not busy():
+        icon.notify('\n'.join(([T('n_game')] + pending if pending else []) + msgs)[:255], APP)
+        return []
+    return pending
+
+
 def poll_loop():
     threading.Thread(target=icon.run, daemon=True).start()
     if prefs()['auto_update'] and not IS_DEMO:
         threading.Thread(target=check_update, daemon=True).start()
     flags, first, pending = {}, True, []
     while not stopping.is_set():
-        devs = devices()
-        p = prefs()
-        apply_lights(devs)
-        icon.icon = make_icon(devs, p['low'] if p['red_dot'] else None)
-        icon.title = tooltip(devs)
-        panel.push(devs)
-        msgs = alerts(devs, flags, p, first)
+        try:
+            pending = poll_once(flags, first, pending)
+        except Exception:                            # une erreur ne doit jamais figer le panneau sur « Recherche »
+            D.LOG.append(traceback.format_exc())
         first = False
-        if msgs and p['game_mode'] and busy():
-            pending += msgs                          # résumé à la sortie du jeu
-        elif msgs or pending and not busy():
-            icon.notify('\n'.join(([T('n_game')] + pending if pending else []) + msgs)[:255], APP)
-            pending = []
         refresh.wait(POLL_OPEN_S if panel._visible else POLL_S)
         refresh.clear()
 
