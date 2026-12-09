@@ -544,6 +544,81 @@ def read_steelseries():
             out.append(dev(f'ss:{name.lower()}', 'mouse', name, 'USB' if wired else '@wireless', b[0], b[1], usb=(STEELSERIES, pid)))
     return out
 
+
+# ---------------------------------------------------------------- Razer BlackShark V2 HyperSpeed (dongle MediaTek, protocole propre)
+# Rétro-ingénierie : github.com/justik13/razer-blackshark-v2-hyperspeed-webhid, github.com/arkady-emelyanov/blackshark-battery
+BLACKSHARK = {0x056E: 0x00, 0x0565: 0x80, 0x0566: 0x80}   # câble (préféré : le dongle se tait quand le câble est branché), dongles
+_bs_seq = [0]
+
+
+def bs_frame(seq, cmd, domain):
+    """Requête GET de 64 octets : report id 2, compteur 0x60|seq, longueur 4, domaine, commande, XOR (amorcé par 2) en octet 62."""
+    p = bytearray(63)
+    p[1], p[5], p[8], p[9] = seq, 0x04, domain, cmd
+    x = 0x02
+    for b in p[:61]:
+        x ^= b
+    p[61] = x
+    return bytes([0x02]) + bytes(p)
+
+
+def parse_bs(r, seq, cmd):
+    """Valeur de la réponse (octet 12) si c'est bien l'accusé de cette requête, sinon None."""
+    d = list(r or [])
+    if d and d[0] == 0x02:
+        d = d[1:]
+    if len(d) >= 13 and d[1] == seq and d[9] == cmd and d[10] == 0x01 and d[11] >= 1:
+        return d[12]
+    return None
+
+
+def _bs_query(h, cmd, domain):
+    seq = 0x60 | (_bs_seq[0] & 0x1F)
+    _bs_seq[0] += 1
+    for _ in range(32):                              # vide les rapports en attente
+        if not h.read(64, 0):
+            break
+    h.write(bs_frame(seq, cmd, domain))
+    end = time.time() + .5
+    while time.time() < end:
+        v = parse_bs(h.read(64, 100), seq, cmd)
+        if v is not None:
+            return v
+    return None                                      # casque éteint : pas de réponse
+
+
+def blackshark_battery(h, domain):
+    pct = _bs_query(h, 0x21, domain)
+    if pct is None or pct > 100:
+        return None
+    return pct, (_bs_query(h, 0x2A, domain) or 0) > 0
+
+
+def read_blackshark():
+    paths = {}
+    for d in hid.enumerate(RAZER):
+        if d['product_id'] in BLACKSHARK and d['usage_page'] in (0xFF14, 0xFF00):
+            if d['product_id'] not in paths or d['usage_page'] == 0xFF14:   # page 0xFF14 d'abord, 0xFF00 en secours
+                paths[d['product_id']] = d['path']
+    seen_off = None
+    for pid in sorted(paths, key=lambda x: BLACKSHARK[x]):   # câble d'abord
+        h = hid.device()
+        try:
+            h.open_path(paths[pid])
+            b = blackshark_battery(h, BLACKSHARK[pid])
+        except OSError:
+            LOG.append(traceback.format_exc())
+            b = None
+        finally:
+            h.close()
+        link = 'USB' if BLACKSHARK[pid] == 0x00 else '@24ghz'
+        if b:
+            return [dev('razer:blackshark', 'headset', 'Razer BlackShark V2 HyperSpeed', link, b[0], b[1], usb=(RAZER, pid))]
+        seen_off = seen_off or pid
+    if seen_off:                                     # dongle branché, casque éteint
+        return [dev('razer:blackshark', 'headset', 'Razer BlackShark V2 HyperSpeed', '@24ghz', None, False, on=False, usb=(RAZER, seen_off))]
+    return []
+
 # ---------------------------------------------------------------- Xbox (XInput)
 class XINPUT_BATTERY_INFORMATION(ctypes.Structure):
     _fields_ = [('BatteryType', ctypes.c_ubyte), ('BatteryLevel', ctypes.c_ubyte)]
@@ -867,8 +942,8 @@ def read_razer():
 
 
 # ---------------------------------------------------------------- tout
-SOURCES = [read_playstation, read_switch, read_hyperx, read_headsetcontrol, read_corsair, read_steelseries, read_xbox, read_logitech, read_razer, read_bluetooth]
-EVERY = {read_bluetooth: 30, read_headsetcontrol: 5, read_corsair: 5, read_steelseries: 5}   # Windows met la valeur Bluetooth à jour lentement ; HeadsetControl = un processus
+SOURCES = [read_playstation, read_switch, read_hyperx, read_headsetcontrol, read_corsair, read_steelseries, read_blackshark, read_xbox, read_logitech, read_razer, read_bluetooth]
+EVERY = {read_bluetooth: 30, read_headsetcontrol: 5, read_corsair: 5, read_steelseries: 5, read_blackshark: 5}   # Windows met la valeur Bluetooth à jour lentement ; HeadsetControl = un processus
 _slow = {}
 
 
@@ -909,7 +984,7 @@ def hid_summary():
     """Liste lisible de tous les appareils HID, pour le rapport de diagnostic."""
     seen, lines = set(), []
     for d in hid.enumerate():
-        k = (d['vendor_id'], d['product_id'])
+        k = (d['vendor_id'], d['product_id'], d['interface_number'], d['usage_page'])   # chaque canal : utile pour ajouter un appareil
         if k in seen:
             continue
         seen.add(k)
@@ -998,6 +1073,23 @@ def self_test():
     assert parse_ss([0xD2, 0], True) is None and parse_ss([], True) is None          # souris éteinte
     assert parse_ss([55, 0, 1], False) == (55, True) and parse_ss([200, 0, 0], False) is None
     assert isinstance(read_steelseries(), list)
+    # Razer BlackShark V2 HyperSpeed : trame de référence du projet blackshark-battery (XOR = 0xC7)
+    f = bs_frame(0x60, 0x21, 0x80)
+    assert len(f) == 64 and f[0] == 0x02 and (f[2], f[6], f[9], f[10]) == (0x60, 0x04, 0x80, 0x21) and f[62] == 0xC7 and f[63] == 0
+    assert bs_frame(0x61, 0x2A, 0x80)[62] == 0xCD
+    ack = lambda seq, cmd, v: [0x02, 0x00, seq] + [0] * 6 + [0x80, cmd, 0x01, 0x01, v] + [0] * 50
+    assert parse_bs(ack(0x60, 0x21, 57), 0x60, 0x21) == 57 and parse_bs(ack(0x60, 0x21, 57)[1:], 0x60, 0x21) == 57   # avec / sans report id
+    assert parse_bs(ack(0x61, 0x21, 57), 0x60, 0x21) is None and parse_bs(ack(0x60, 0x2A, 1), 0x60, 0x21) is None
+    class FakeBS:
+        def __init__(s, vals): s.vals, s.queue = vals, []
+        def write(s, b):
+            if b[10] in s.vals:
+                s.queue += [[0x02, 0, 0x7F] + [0] * 61, ack(b[2], b[10], s.vals[b[10]])]   # une notification parasite d'abord
+        def read(s, n, t): return s.queue.pop(0) if s.queue else []
+    assert blackshark_battery(FakeBS({0x21: 64, 0x2A: 1}), 0x80) == (64, True)
+    assert blackshark_battery(FakeBS({0x21: 90}), 0x80) == (90, False)          # pas de réponse à 0x2A : pas en charge
+    assert blackshark_battery(FakeBS({}), 0x80) is None                         # casque éteint
+    assert isinstance(read_blackshark(), list)
     # Switch
     assert parse_switch([0x30, 0, 0x91]) == (100, True)    # 8 plein + en charge
     assert parse_switch([0x21, 0, 0x40]) == (40, False)

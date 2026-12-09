@@ -28,6 +28,7 @@
 - [x] Souris SteelSeries Aerox 3/5/9, Prime, Prime Mini, Rival 3 Wireless, Rival 650 (commandes de rivalcfg) — **non testé sur matériel**
 - [x] Casques Logitech G par la tension (HID++ 0x1F20, courbe de Solaar) — **non testé sur matériel**
 - [x] DualShock 4 : modèle 3D blanc par défaut (première couleur)
+- [x] Razer BlackShark V2 HyperSpeed (casque de ta pote) : protocole du dongle MediaTek — **à confirmer chez elle**
 - [x] Deux manettes du même type : clé = adresse MAC (les couleurs ne s'inversent plus)
 
 ## 4. Fonctionnalités

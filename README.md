@@ -121,6 +121,7 @@ settings, then quits; delete `Onyx.exe` afterwards.
 | Logitech wireless mice, keyboards and G headsets (G733, G435…) | Lightspeed / Unifying receiver (HID++ 2.0) | exact (headsets: from the battery voltage) | yes |
 | SteelSeries Aerox 3 / 5 / 9 Wireless, Prime Wireless, Prime Mini Wireless, Rival 3 Wireless, Rival 650 | 2.4 GHz, USB | 5 % steps (Aerox, Prime), exact (Rival) | yes |
 | Razer wireless mice, keyboards, headsets | HyperSpeed dongle | exact | yes |
+| Razer BlackShark V2 HyperSpeed | 2.4 GHz dongle, USB cable | exact | yes |
 | Bluetooth headsets, earbuds, mice, keyboards | battery reported by Windows | exact | no |
 
 Devices seen once stay in the list, greyed out, after they are turned off.
@@ -194,6 +195,8 @@ python -m PyInstaller Onyx.spec   # build dist\Onyx.exe
 - [HeadsetControl](https://github.com/Sapd/HeadsetControl) (GPL-3.0), bundled in `bin/` to read and set many gaming headsets.
 - Report layouts of the PlayStation controllers from the Linux `hid-playstation` driver; SteelSeries mouse commands from
   [rivalcfg](https://github.com/flozz/rivalcfg); Logitech HID++ battery decoding and voltage curve from [Solaar](https://github.com/pwr-Solaar/Solaar).
+- Razer BlackShark V2 HyperSpeed protocol reverse-engineered by [justik13](https://github.com/justik13/razer-blackshark-v2-hyperspeed-webhid)
+  and [blackshark-battery](https://github.com/arkady-emelyanov/blackshark-battery).
 - [Inter](https://rsms.me/inter/) font (OFL).
 
 ## Legal
