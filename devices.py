@@ -384,25 +384,60 @@ def corsair_battery(h):
     return None
 
 
-def read_corsair():
-    out, done = [], set()
-    for d in hid.enumerate(CORSAIR):
+def parse_void(r):
+    """Ancien protocole Corsair (Void, HS70, Virtuoso sans XT) : [0x64, 0, niveau | micro levé, 0xB1, état].
+    État 0 = casque éteint, 1-2 = sur batterie, 4-5 = en charge. -> (pct, en charge) ou None."""
+    if not r or len(r) < 5 or r[0] != 0x64 or r[4] == 0:
+        return None
+    pct = r[2] & 0x7F
+    return (pct, r[4] in (4, 5)) if pct <= 100 else None
+
+
+def corsair_void_battery(h):
+    h.write(bytes([0xC9, 0x64]))                     # rapport 0xC9 : demande de batterie (comme HeadsetControl)
+    for _ in range(4):
+        b = parse_void(h.read(64, 300))
+        if b:
+            return b
+    return None
+
+
+def corsair_candidates(hid_list):
+    """Par récepteur Corsair : les interfaces à essayer, Bragi (page 0xFF42, interface 3 d'abord) puis Void (page 0xFFC5).
+    Le HS80 et d'autres n'exposent pas Bragi sur l'interface 3 : on les essaie toutes."""
+    by_pid = {}
+    for d in hid_list:
         name = (d['product_string'] or '').strip()
-        if d['usage_page'] != 0xFF42 or d['interface_number'] != 3 or d['product_id'] in done                 or not (HEADSET_WORDS.search(name) or WIRELESS_WORDS.search(name)):   # pas les ventilateurs / Commander
+        if d['vendor_id'] != CORSAIR or not (HEADSET_WORDS.search(name) or WIRELESS_WORDS.search(name)):   # pas les ventilateurs / Commander
             continue
-        done.add(d['product_id'])
-        h = hid.device()
-        try:
-            h.open_path(d['path'])
-            b = corsair_battery(h)
-        except OSError:
-            LOG.append(traceback.format_exc())
+        if d['usage_page'] == 0xFF42:
+            by_pid.setdefault(d['product_id'], (name, []))[1].append((0 if d['interface_number'] == 3 else 1, 'bragi', d['path']))
+        elif d['usage_page'] == 0xFFC5:
+            by_pid.setdefault(d['product_id'], (name, []))[1].append((2, 'void', d['path']))
+    return {pid: (name, [(kind, path) for _, kind, path in sorted(c)]) for pid, (name, c) in by_pid.items()}
+
+
+def read_corsair():
+    out = []
+    for pid, (name, tries) in corsair_candidates(hid.enumerate(CORSAIR)).items():
+        b, answered = None, False
+        for kind, path in tries:
+            h = hid.device()
+            try:
+                h.open_path(path)
+                b = corsair_battery(h) if kind == 'bragi' else corsair_void_battery(h)
+                answered = True
+            except OSError:
+                LOG.append(f'corsair {pid:04x} {kind}: {sys.exc_info()[1]!r}')
+            finally:
+                h.close()
+            if b:
+                break
+        if not answered:
             continue
-        finally:
-            h.close()
         kind = 'headset' if HEADSET_WORDS.search(name) else 'keyboard' if re.search(r'keyboard|k\d{2}', name, re.I) else 'mouse'
-        out.append(dev(f'corsair:{d["product_id"]:04x}', kind, RECEIVER_SUFFIX.sub('', name) or 'Corsair', '@wireless',
-                       b[0] if b else None, b[1] if b else False, on=b is not None, usb=(CORSAIR, d['product_id'])))
+        out.append(dev(f'corsair:{pid:04x}', kind, RECEIVER_SUFFIX.sub('', name) or 'Corsair', '@wireless',
+                       b[0] if b else None, b[1] if b else False, on=b is not None, usb=(CORSAIR, pid)))
     return out
 
 # ---------------------------------------------------------------- tout appareil HID qui annonce sa batterie (usages standard)
@@ -656,6 +691,7 @@ try:   # Windows.Gaming.Input : vrai pourcentage (mWh restants / pleine charge) 
     from winrt.windows.gaming.input import Gamepad, RawGameController
     from winrt.windows.system.power import BatteryStatus
     Gamepad.add_gamepad_added(lambda *a: None)       # s'abonner fait remplir la liste par Windows en arrière-plan
+    RawGameController.add_raw_game_controller_added(lambda *a: None)
 except Exception:
     Gamepad = None
 
@@ -667,16 +703,21 @@ def parse_battery_report(remaining, full, status):
     return min(100, round(100 * remaining / full)), status == 3   # BatteryStatus.CHARGING
 
 
+def pad_name(vid, display):
+    """Nom affiché d'une manette Windows.Gaming.Input : traduit pour Microsoft, sinon le nom que donne Windows (8BitDo, GameSir…)."""
+    return '@xbox' if vid == 0x045E or not (display or '').strip() else display.strip()
+
+
 def read_xbox_precise():
+    """[(pct, en charge, vid, pid, nom)] de toutes les manettes à batterie connues de Windows, sauf Sony / Nintendo."""
     out = []
-    for g in Gamepad.gamepads if Gamepad else ():
-        raw = RawGameController.from_game_controller(g)
-        if raw and raw.hardware_vendor_id in (SONY, NINTENDO):   # déjà lues par leurs propres sources
+    for raw in RawGameController.raw_game_controllers if Gamepad else ():
+        if raw.hardware_vendor_id in (SONY, NINTENDO):   # déjà lues par leurs propres sources
             continue
-        r = g.try_get_battery_report()
+        r = raw.try_get_battery_report()
         p = r and parse_battery_report(r.remaining_capacity_in_milliwatt_hours, r.full_charge_capacity_in_milliwatt_hours, int(r.status))
         if p:
-            out.append(p)
+            out.append((*p, raw.hardware_vendor_id, raw.hardware_product_id, pad_name(raw.hardware_vendor_id, raw.display_name)))
     return out
 
 
@@ -688,7 +729,8 @@ def read_xbox():
         LOG.append(traceback.format_exc())
         precise = []
     if precise:
-        return [dev(f'xbox:{i}', 'xbox', '@xbox', '@wireless', pct, chg, hours=30) for i, (pct, chg) in enumerate(precise)]
+        return [dev(f'xbox:{i}', 'xbox', name, '@wireless', pct, chg, hours=30, usb=(vid, pid))
+                for i, (pct, chg, vid, pid, name) in enumerate(precise)]
     out = []
     for i in range(4) if _xinput else ():
         info = XINPUT_BATTERY_INFORMATION()
@@ -1148,6 +1190,15 @@ def self_test():
     assert corsair_battery(f) == (76, True) and f.sent[0][:5] == bytes([0x02, 0x09, 0x02, 0x0F, 0x00]) and len(f.sent[0]) == 64
     assert corsair_battery(FakeBragi({(0x08, 0x0F): reply(8, 1000), (0x08, 0x10): reply(8, 2)})) == (100, False)   # filaire
     assert corsair_battery(FakeBragi({})) is None                       # récepteur seul, casque éteint
+    assert parse_void([0x64, 0, 0x80 | 57, 0xB1, 1]) == (57, False) and parse_void([0x64, 0, 90, 0xB1, 5]) == (90, True)
+    assert parse_void([0x64, 0, 50, 0xB1, 0]) is None and parse_void([0x01, 0, 50, 0xB1, 1]) is None and parse_void([]) is None
+    hs80 = [dict(vendor_id=CORSAIR, product_id=0x0A6B, product_string='CORSAIR HS80 RGB Wireless Gaming Receiver', usage_page=up,
+                 interface_number=i, path=f'{up:x}-{i}'.encode()) for up, i in ((0xFFC5, 3), (0xFF42, 4), (0xFF42, 3), (0x000C, 3))]
+    fan = dict(vendor_id=CORSAIR, product_id=0x0C1C, product_string='Commander Core', usage_page=0xFF42, interface_number=0, path=b'x')
+    assert corsair_candidates(hs80 + [fan]) == {0x0A6B: ('CORSAIR HS80 RGB Wireless Gaming Receiver',
+                                                         [('bragi', b'ff42-3'), ('bragi', b'ff42-4'), ('void', b'ffc5-3')])}
+    assert pad_name(0x045E, 'Xbox Wireless Controller') == '@xbox' and pad_name(0x2DC8, ' 8BitDo Ultimate ') == '8BitDo Ultimate'
+    assert pad_name(0x2DC8, '') == '@xbox'
     assert RECEIVER_SUFFIX.sub('', 'CORSAIR HS80 RGB Wireless Gaming Receiver') == 'CORSAIR HS80 RGB Wireless'
     assert isinstance(read_corsair(), list)
     # batterie HID standard : un octet de bourrage puis Battery Strength (0-255) dans le rapport feature 5
