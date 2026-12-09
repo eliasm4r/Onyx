@@ -223,6 +223,9 @@ footer .wrap{display:grid;gap:14px}
 .hero-demo .flyout iframe{height:430px}
 .hero-demo .wbar{left:-14%;right:-14%;height:44px;border-radius:12px;background:rgb(32 32 38 / .85);border:1px solid var(--hair);backdrop-filter:blur(10px);color:var(--dim);font-size:.8rem}
 .hero-demo .wbar{display:none}   /* juste le panneau */
+.hero-demo .desk{height:620px}   /* place fixe : le panneau grandit vers le haut, la page ne bouge pas */
+.hero-demo .flyout{position:absolute;left:0;right:0;bottom:0}
+.hero-demo .flyout iframe{max-height:620px}
 .hero-demo .desk{padding-bottom:0}
 .hero-demo .quit{inset:0}
 .hero-demo .hint{right:-2%;bottom:56px;opacity:0}
@@ -293,12 +296,12 @@ footer .wrap{display:grid;gap:14px}
         <h2>Fonctions</h2>
       </div>
       <div class="cards">
-        <article class="card reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8.5 5v10L12 22l-8.5-5V7z"/><path d="M12 22V12m0 0l8.5-5M12 12L3.5 7"/></svg><h3>Un vrai modèle 3D</h3><p>Ton appareil tourne au-dessus de la liste, à sa couleur.</p></article>
-        <article class="card reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/></svg><h3>Trouve tout seul</h3><p>Tu l'allumes, il apparaît. Rien à régler.</p></article>
-        <article class="card reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg><h3>Vrai temps restant</h3><p>Appris de la vitesse à laquelle chaque batterie se vide.</p></article>
-        <article class="card reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1112 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 003.4 0"/></svg><h3>Notifications utiles</h3><p>Faible, vide, chargée. Silencieux pendant que tu joues.</p></article>
-        <article class="card reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12h4m-2-2v4"/><circle cx="15" cy="11" r=".5"/><circle cx="17" cy="13" r=".5"/><path d="M7 5h10a5 5 0 015 5v3.5a3.5 3.5 0 01-6.3 2.1L14 14h-4l-1.7 1.6A3.5 3.5 0 012 13.5V10a5 5 0 015-5z"/></svg><h3>Réglages manette</h3><p>Barre lumineuse, LED joueur, vibration, extinction.</p></article>
-        <article class="card reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 11-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg><h3>Se met à jour</h3><p>Un clic quand une nouvelle version sort.</p></article>
+        <article class="card reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8.5 5v10L12 22l-8.5-5V7z"/><path d="M12 22V12m0 0l8.5-5M12 12L3.5 7"/></svg><h3>Vue 3D de l'appareil</h3><p>Chaque appareil est affiché en 3D, dans sa couleur.</p></article>
+        <article class="card reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/></svg><h3>Détection automatique</h3><p>Les appareils apparaissent dès leur mise sous tension. Aucune configuration.</p></article>
+        <article class="card reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg><h3>Autonomie restante précise</h3><p>Calculée à partir de la vitesse de décharge réelle de chaque batterie.</p></article>
+        <article class="card reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1112 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 003.4 0"/></svg><h3>Notifications intelligentes</h3><p>Batterie faible, critique ou chargée, en silence pendant les jeux en plein écran.</p></article>
+        <article class="card reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12h4m-2-2v4"/><circle cx="15" cy="11" r=".5"/><circle cx="17" cy="13" r=".5"/><path d="M7 5h10a5 5 0 015 5v3.5a3.5 3.5 0 01-6.3 2.1L14 14h-4l-1.7 1.6A3.5 3.5 0 012 13.5V10a5 5 0 015-5z"/></svg><h3>Réglages de la manette</h3><p>Barre lumineuse, LED joueur, test de vibration et extinction Bluetooth.</p></article>
+        <article class="card reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 11-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg><h3>Mise à jour automatique</h3><p>Les nouvelles versions s'installent en un clic.</p></article>
       </div>
     </div>
   </section>
