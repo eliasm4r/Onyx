@@ -137,6 +137,15 @@ body.paged .page{display:block}
 .btn{display:block;width:100%;margin-top:8px;padding:8px 10px;border:0;border-radius:8px;background:rgba(var(--fg),.07);color:var(--text);font:inherit;font-size:12.5px;text-align:left;cursor:pointer}
 .btn:hover{background:rgba(var(--fg),.11)}
 .btn.danger{color:var(--low)}
+.pt-sticks{display:flex;justify-content:space-between;gap:8px;margin-top:6px}
+.pt-sticks figure{margin:0;flex:1;text-align:center;font-size:11.5px;color:var(--muted)}
+.pt-sticks canvas{width:128px;height:128px;display:block;margin:0 auto 4px}
+.pt-trig{display:grid;grid-template-columns:28px 1fr 34px;align-items:center;gap:8px;font-size:11.5px;color:var(--muted);margin-top:6px}
+.pt-trig div{height:8px;border-radius:4px;background:rgba(var(--fg),.08);overflow:hidden}.pt-trig i{display:block;height:100%;width:0;background:var(--text)}
+.pt-btns{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-top:6px}
+.pt-btns span{display:grid;place-items:center;height:28px;border-radius:7px;background:rgba(var(--fg),.06);font-size:11px;color:var(--muted);transition:background .06s}
+.pt-btns span.ok{color:var(--text);box-shadow:inset 0 0 0 1px var(--ok)}
+.pt-btns span.on{background:var(--text);color:var(--bg)}
 .btn.small{display:inline-block;width:auto;margin:0;padding:4px 10px;font-size:11.5px}
 .ver{margin-top:12px;font-size:11px;color:var(--muted);text-align:center}
 
@@ -368,7 +377,7 @@ window.setDevices = list => {
     row.querySelector('.batt i').style.width = (known ? d.pct : 0) + '%';
   }
   select(list.some(d => d.k === sel) ? sel : list[0]?.k);
-  if (page && page !== 'prefs' && !list.some(d => d.k === page)) closePage();   // appareil oublié / masqué
+  if (page && page !== 'prefs' && !list.some(d => d.k === page.replace(/^test:/, ''))) closePage();   // appareil oublié / masqué
   refit();
 };
 
@@ -400,7 +409,7 @@ window.openPage = p => { page = p; document.body.classList.add('paged'); renderP
 function closePage(){ page = null; document.body.classList.remove('paged'); select(sel); refit(); }
 $('bPrefs').addEventListener('click', () => openPage('prefs'));
 $('bDev').addEventListener('click', () => sel && openPage(sel));
-$('back').addEventListener('click', closePage);
+$('back').addEventListener('click', () => page?.startsWith('test:') ? openPage(page.slice(5)) : closePage());
 
 const toggle = (id, on, dis = false) => `<input type="checkbox" class="tg" id="${id}" ${on ? 'checked' : ''} ${dis ? 'disabled' : ''}>`;
 const opt = (label, ctl) => `<label class="opt"><span>${label}</span>${ctl}</label>`;
@@ -413,6 +422,7 @@ const PREF_GROUPS = [['p_general', ['autostart', 'auto_update']],
 
 function renderPage(){
   const b = $('pbody');
+  if (page.startsWith('test:')) return renderTest(page.slice(5));
   if (page === 'prefs'){
     $('ptitle').textContent = t('prefs');
     const pv = n => n === 'autostart' ? S.autostart : S.prefs[n];
@@ -449,8 +459,10 @@ function renderPage(){
            opt(t('mic_led'), toggle('dMic', cfg.mic));
     }
     h += `<button class="btn" id="dVib" ${d.on ? '' : 'disabled'}>${t('vibrate')}</button>`;
+    h += `<button class="btn" id="dTest">${t('pad_test')}</button>`;
     if (d.on && d.link === 'Bluetooth' && d.mac) h += `<button class="btn" id="dOff">${t('power_off')}</button>`;
   }
+  if (!d.pad && (d.type === 'xbox' || d.type === 'switch')) h += `<button class="btn" id="dTest">${t('pad_test')}</button>`;
   if (d.hc && d.on){
     if (caps.includes('sidetone')) h += opt(t('sidetone'), `<input type="range" id="hSide" min="0" max="128" value="0">`);
     if (caps.includes('lights')) h += opt(t('lights'), toggle('hLights', true));
@@ -471,6 +483,7 @@ function renderPage(){
     $('dPlayer').querySelectorAll('button').forEach(y => y.classList.toggle('on', y === x)); });
   on('dMic', 'change', e => { cfg.mic = e.target.checked; d.cfg = cfg; api()?.pad(k, 'mic', cfg.mic); });
   on('dVib', 'click', () => api()?.vibrate(k));
+  on('dTest', 'click', () => openPage('test:' + k));
   on('dOff', 'click', () => api()?.power_off(k));
   on('hSide', 'change', e => api()?.headset(k, 'sidetone', +e.target.value));
   on('hLights', 'change', e => api()?.headset(k, 'lights', e.target.checked ? 1 : 0));
@@ -478,6 +491,74 @@ function renderPage(){
   on('hEq', 'change', e => api()?.headset(k, 'eq', +e.target.value));
   on('dHide', 'click', () => { api()?.hide_device(k, d.name); closePage(); });
   on('dForget', 'click', () => { api()?.forget(k); closePage(); });
+}
+
+/* ---------------- test de la manette (API Gamepad : lecture seule, rien n'est envoyé à la manette) ---------------- */
+const PT_LABELS = {
+  sony:   ['✕', '○', '□', '△', 'L1', 'R1', 'L2', 'R2', 'Create', 'Options', 'L3', 'R3', '↑', '↓', '←', '→', 'PS', 'Pad'],
+  xbox:   ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'LS', 'RS', '↑', '↓', '←', '→', 'Xbox'],
+  switch: ['B', 'A', 'Y', 'X', 'L', 'R', 'ZL', 'ZR', '−', '+', 'LS', 'RS', '↑', '↓', '←', '→', 'Home', '⦿'],
+};
+const PT_SECTORS = 72;
+// erreur de circularité : écart moyen entre le bord atteint et le cercle parfait, sur les secteurs parcourus
+function ptCircularity(maxr){
+  const got = maxr.filter(r => r > 0);
+  return {cover: got.length / maxr.length, err: got.length ? got.reduce((a, r) => a + Math.abs(r - 1), 0) / got.length * 100 : 0};
+}
+function ptPick(type){
+  const pads = [...(navigator.getGamepads?.() || [])].filter(Boolean);
+  const re = {ps5: /054c/i, ps4: /054c/i, xbox: /xinput|xbox|045e/i, switch: /057e/i}[type];
+  return pads.find(g => re?.test(g.id)) || pads[0] || null;
+}
+function renderTest(k){
+  const d = devs.find(x => x.k === k); if (!d) return closePage();
+  const fam = d.type === 'xbox' ? 'xbox' : d.type === 'switch' ? 'switch' : 'sony', labels = PT_LABELS[fam];
+  $('ptitle').textContent = t('pad_test');
+  const b = $('pbody');
+  b.innerHTML = `<div class="hint" id="ptMsg">${t('pt_press')}</div>
+    <h2>${t('pt_sticks')}</h2><div class="pt-sticks">${['L', 'R'].map(s => `<figure><canvas id="pt${s}" width="256" height="256"></canvas><span id="pt${s}e">—</span></figure>`).join('')}</div>
+    <div class="hint">${t('pt_round')}</div>
+    <h2>${t('pt_triggers')}</h2>${[[6, labels[6]], [7, labels[7]]].map(([i, n]) => `<div class="pt-trig"><span>${n}</span><div><i id="ptT${i}"></i></div><span id="ptV${i}">0</span></div>`).join('')}
+    <h2>${t('pt_buttons')} <span id="ptCount"></span></h2><div class="pt-btns">${labels.map((n, i) => `<span id="ptB${i}">${n}</span>`).join('')}</div>
+    <button class="btn" id="ptReset">${t('pt_reset')}</button>`;
+  const run = {k: 'test:' + k, maxr: [new Array(PT_SECTORS).fill(0), new Array(PT_SECTORS).fill(0)], seen: new Set()};
+  $('ptReset').addEventListener('click', () => { run.maxr.forEach(m => m.fill(0)); run.seen.clear(); labels.forEach((_, i) => $('ptB' + i).classList.remove('ok')); });
+  const frame = () => {
+    if (page !== run.k || !visible) return;          // page quittée : la boucle s'arrête
+    const g = ptPick(d.type);
+    $('ptMsg').style.display = g ? 'none' : '';
+    if (g){
+      [[0, 1], [2, 3]].forEach(([ax, ay], s) => {
+        const x = g.axes[ax] || 0, y = g.axes[ay] || 0, r = Math.hypot(x, y), m = run.maxr[s];
+        if (r > .5){ const i = Math.floor(((Math.atan2(y, x) + Math.PI) / (2 * Math.PI)) * PT_SECTORS) % PT_SECTORS; m[i] = Math.max(m[i], Math.min(r, 1.5)); }
+        drawStick($(s ? 'ptR' : 'ptL'), x, y, m);
+        const c = ptCircularity(m);
+        $(s ? 'ptRe' : 'ptLe').textContent = c.cover < .9 ? t('pt_rest', {v: r.toFixed(2)}) : t('pt_err', {n: c.err.toFixed(1)});
+      });
+      [6, 7].forEach(i => { const v = g.buttons[i]?.value || 0; $('ptT' + i).style.width = v * 100 + '%'; $('ptV' + i).textContent = Math.round(v * 100); });
+      labels.forEach((_, i) => { const on = !!g.buttons[i]?.pressed; if (on) run.seen.add(i);
+        const e = $('ptB' + i); e.classList.toggle('on', on); e.classList.toggle('ok', run.seen.has(i)); });
+      $('ptCount').textContent = '· ' + t('pt_tested', {n: run.seen.size, m: Math.min(labels.length, g.buttons.length)});
+    }
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  refit();
+}
+function drawStick(cv, x, y, maxr){
+  const c = cv.getContext('2d'), W = cv.width, R = W * .4, cx = W / 2, cy = W / 2;
+  const fg = getComputedStyle(document.body).getPropertyValue('--text').trim() || '#fff';
+  c.clearRect(0, 0, W, W);
+  c.strokeStyle = 'rgba(128,128,128,.35)'; c.lineWidth = 2;
+  c.beginPath(); c.arc(cx, cy, R, 0, 7); c.stroke();
+  c.beginPath(); c.moveTo(cx - R, cy); c.lineTo(cx + R, cy); c.moveTo(cx, cy - R); c.lineTo(cx, cy + R); c.stroke();
+  if (maxr.some(r => r > 0)){                       // tracé du bord atteint : bosses et creux = joystick pas rond
+    c.strokeStyle = getComputedStyle(document.body).getPropertyValue('--ok').trim() || '#6ccb5f'; c.lineWidth = 3; c.beginPath();
+    maxr.forEach((r, i) => { if (!r) return; const a = (i + .5) / maxr.length * 2 * Math.PI - Math.PI;
+      c.lineTo(cx + Math.cos(a) * r * R, cy + Math.sin(a) * r * R); });
+    c.closePath(); c.stroke();
+  }
+  c.fillStyle = fg; c.beginPath(); c.arc(cx + x * R, cy + y * R, 9, 0, 7); c.fill();
 }
 
 /* ---------------- mise à jour ---------------- */

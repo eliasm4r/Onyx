@@ -108,7 +108,17 @@
   "theme": "Thème",
   "theme_system": "Système",
   "theme_dark": "Sombre",
-  "theme_light": "Clair"
+  "theme_light": "Clair",
+  "pad_test": "Tester la manette",
+  "pt_press": "Appuyez sur un bouton de la manette pour commencer.",
+  "pt_sticks": "Joysticks",
+  "pt_round": "Faites tourner chaque joystick lentement contre son bord, plusieurs fois.",
+  "pt_err": "Erreur de circularité : {n} %",
+  "pt_rest": "Inclinaison : {v}",
+  "pt_triggers": "Gâchettes",
+  "pt_buttons": "Boutons",
+  "pt_tested": "{n} sur {m} testés",
+  "pt_reset": "Recommencer"
  },
  "en": {
   "_name": "English",
@@ -219,7 +229,17 @@
   "theme": "Theme",
   "theme_system": "System",
   "theme_dark": "Dark",
-  "theme_light": "Light"
+  "theme_light": "Light",
+  "pad_test": "Test the controller",
+  "pt_press": "Press any button on the controller to start.",
+  "pt_sticks": "Sticks",
+  "pt_round": "Turn each stick slowly around its full edge a few times.",
+  "pt_err": "Circularity error: {n} %",
+  "pt_rest": "Deflection: {v}",
+  "pt_triggers": "Triggers",
+  "pt_buttons": "Buttons",
+  "pt_tested": "{n} of {m} tested",
+  "pt_reset": "Start over"
  },
  "es": {
   "_name": "Español",
@@ -330,7 +350,17 @@
   "theme": "Tema",
   "theme_system": "Sistema",
   "theme_dark": "Oscuro",
-  "theme_light": "Claro"
+  "theme_light": "Claro",
+  "pad_test": "Probar el mando",
+  "pt_press": "Pulsa cualquier botón del mando para empezar.",
+  "pt_sticks": "Joysticks",
+  "pt_round": "Gira cada joystick despacio por todo su borde varias veces.",
+  "pt_err": "Error de circularidad: {n} %",
+  "pt_rest": "Inclinación: {v}",
+  "pt_triggers": "Gatillos",
+  "pt_buttons": "Botones",
+  "pt_tested": "{n} de {m} probados",
+  "pt_reset": "Empezar de nuevo"
  },
  "de": {
   "_name": "Deutsch",
@@ -441,7 +471,17 @@
   "theme": "Design",
   "theme_system": "System",
   "theme_dark": "Dunkel",
-  "theme_light": "Hell"
+  "theme_light": "Hell",
+  "pad_test": "Controller testen",
+  "pt_press": "Drücke eine beliebige Taste am Controller, um zu beginnen.",
+  "pt_sticks": "Sticks",
+  "pt_round": "Drehe jeden Stick mehrmals langsam am Rand entlang.",
+  "pt_err": "Rundheitsfehler: {n} %",
+  "pt_rest": "Auslenkung: {v}",
+  "pt_triggers": "Trigger",
+  "pt_buttons": "Tasten",
+  "pt_tested": "{n} von {m} getestet",
+  "pt_reset": "Neu starten"
  },
  "it": {
   "_name": "Italiano",
@@ -552,7 +592,17 @@
   "theme": "Tema",
   "theme_system": "Sistema",
   "theme_dark": "Scuro",
-  "theme_light": "Chiaro"
+  "theme_light": "Chiaro",
+  "pad_test": "Testa il controller",
+  "pt_press": "Premi un tasto qualsiasi del controller per iniziare.",
+  "pt_sticks": "Levette",
+  "pt_round": "Ruota lentamente ogni levetta lungo tutto il bordo, più volte.",
+  "pt_err": "Errore di circolarità: {n} %",
+  "pt_rest": "Inclinazione: {v}",
+  "pt_triggers": "Grilletti",
+  "pt_buttons": "Tasti",
+  "pt_tested": "{n} di {m} testati",
+  "pt_reset": "Ricomincia"
  },
  "pt": {
   "_name": "Português",
@@ -663,6 +713,16 @@
   "theme": "Tema",
   "theme_system": "Sistema",
   "theme_dark": "Escuro",
-  "theme_light": "Claro"
+  "theme_light": "Claro",
+  "pad_test": "Testar o comando",
+  "pt_press": "Prima qualquer botão do comando para começar.",
+  "pt_sticks": "Analógicos",
+  "pt_round": "Rode cada analógico devagar por toda a borda, várias vezes.",
+  "pt_err": "Erro de circularidade: {n} %",
+  "pt_rest": "Inclinação: {v}",
+  "pt_triggers": "Gatilhos",
+  "pt_buttons": "Botões",
+  "pt_tested": "{n} de {m} testados",
+  "pt_reset": "Recomeçar"
  }
 }
