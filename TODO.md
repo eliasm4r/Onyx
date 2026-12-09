@@ -1,78 +1,50 @@
 # Onyx : todo
 
-## 1. GitHub (prévu)
-- [ ] `git init` + `.gitignore` (`build/`, `dist/`, `__pycache__/`, `*.exe`)
-- [ ] `requirements.txt` : pystray, pywebview, hidapi, pillow, pyinstaller
-- [ ] README **dans le style de AgeOfCalamityRecomp / WondersBeyondRecomp** (github.com/eliasm4r) :
-  - en-tête centré : logo, titre, sous-titre en une phrase, badges `for-the-badge` (release, downloads, platform, licence, Discord), barre de liens (Download · Install · FAQ · Changelog · Discord)
-  - encadrés `> [!NOTE]` / `> [!TIP]` (ex. SmartScreen : *Informations complémentaires → Exécuter quand même*)
-  - sections : Highlights, Install (+ `<details>` « Mettre à jour » et « Où vont les fichiers / désinstaller » avec tableau), Appareils supportés (tableau), FAQ en `<details>`, Building from source, Credits (modèles 3D, HeadsetControl), Legal
-  - contenu : lancer (`python battery_tray.py`, `--demo`, `--test`) et builder (`pyinstaller Onyx.spec`)
-  - captures du panneau (à faire avec `--demo`)
-- [ ] Release GitHub avec `Onyx.exe` en téléchargement (pour ta pote)
-- [ ] Ranger les maquettes (`logos*.html`, `preview.html`) dans `design/` ou les supprimer ; supprimer `BatteryTray.spec` (ancien nom)
-- [ ] Vérifier les licences des modèles 3D Sketchfab (`ui/models/*.glb`) avant de les publier : crédits dans le README
+## 1. GitHub
+- [x] `git init` + `.gitignore`, `requirements.txt`
+- [x] README dans le style AgeOfCalamityRecomp / WondersBeyondRecomp (en-tête, badges, encadrés, FAQ, build, crédits)
+- [x] Release avec `Onyx.exe` (v0.1.0, puis v0.2.0)
+- [ ] **Le dépôt est privé** : ta pote ne peut pas télécharger l'exe et la vérification des mises à jour (API GitHub sans compte) renvoie 404 → passer le dépôt en public quand tu veux
+- [x] Maquettes rangées dans `design/`, `BatteryTray.spec` supprimé
+- [x] Licences des modèles 3D : tous CC BY 4.0 (auteurs lus dans les .glb), crédités dans le README et `panel.html`
 
 ## 2. Avant d'envoyer l'exe à quelqu'un
-- [ ] **Bug** : sans internet au 1er lancement, `ensure_webview2()` plante (téléchargement sans try/except)
-- [ ] Windows SmartScreen va bloquer l'exe non signé : expliquer « Informations complémentaires → Exécuter quand même » dans le README
-- [ ] Antivirus : PyInstaller + UPX = faux positifs fréquents → passer `upx=False` dans `Onyx.spec`
-- [ ] Rapport de diagnostic : `devices.LOG` garde les erreurs mais rien ne les affiche → menu « Copier le rapport » (appareils HID vus + erreurs) pour que ta pote t'envoie ce qui n'est pas détecté
-- [ ] Désinstaller : menu qui retire les clés registre (`Run`, `Software\Onyx`) et `%APPDATA%\Onyx`
+- [x] Sans internet au 1er lancement : `ensure_webview2()` affiche un message au lieu de planter
+- [x] SmartScreen expliqué dans le README
+- [x] `upx=False` dans `Onyx.spec`
+- [x] Rapport de diagnostic : clic droit → « Copier le rapport » (+ bouton dans les Préférences)
+- [x] Désinstaller : clic droit → « Désinstaller » (registre `Run` + `Software\Onyx` + `%APPDATA%\Onyx`)
 
 ## 3. Appareils
-- [ ] **Détecter n'importe quel casque 2,4 GHz / USB avec son nom** (aujourd'hui : seul le HyperX Cloud III S)
-  - nom : déjà donné par Windows pour tout appareil USB (`product_string` de `hid.enumerate`)
-  - batterie : intégrer HeadsetControl (open source, couvre SteelSeries, Logitech G, Corsair, HyperX, Roccat…) en plus du code HyperX actuel
-    - déjà téléchargé : `bin/headsetcontrol.exe` (v4.3.0) + `bin/HEADSETCONTROL-LICENSE.txt` (GPL-3 : garder la licence + lien du code source dans le README)
-    - appel : `headsetcontrol.exe -b -o json` → `devices[].device` (nom), `battery.status` (AVAILABLE / CHARGING / UNAVAILABLE), `battery.level`, `battery.time_to_empty_min`
-    - le Cloud III S n'est pas dans HeadsetControl : garder notre code HyperX, éviter les doublons
-    - à ajouter dans `Onyx.spec` pour qu'il soit inclus dans l'exe
-  - en dernier recours : lire l'usage HID standard « Battery Strength » (rare mais gratuit)
-  - casque branché mais batterie illisible → l'afficher quand même avec son nom et « batterie non lisible » + rapport de diagnostic
-- [ ] Manette PS4 : à tester en vrai (USB + Bluetooth + adaptateur sans fil)
-- [ ] Bluetooth et Xbox : l'état « en charge » n'est jamais lu (toujours `False`)
-- [ ] Xbox : XInput ne donne que 4 niveaux → pourcentage approximatif ; voir si l'API Windows.Gaming.Input donne mieux
-- [ ] Manettes Switch Pro, Joy-Con et 8BitDo (batterie lisible en HID)
-- [ ] Souris Razer, SteelSeries et Corsair (protocole propre à chaque marque)
-- [ ] Deux manettes du même type : la clé est l'index (`ps5:0`, `ps5:1`) → les couleurs peuvent s'inverser si l'ordre change
+- [x] N'importe quel casque 2,4 GHz : HeadsetControl inclus dans l'exe, casque inconnu affiché avec son nom et « Batterie non lisible »
+- [ ] Manette PS4 : à tester en vrai (USB + Bluetooth + adaptateur) — **bloqué : pas de manette ici**
+- [ ] Bluetooth : l'état « en charge » n'est pas lu — **sauté : Windows ne l'expose pas** (seul le % existe)
+- [ ] Xbox : Windows.Gaming.Input pour un % plus précis — **sauté : demande une dépendance WinRT** ; XInput reste à 4 niveaux
+- [x] Switch Pro, Joy-Con (8BitDo en mode Switch passe par le même code)
+- [x] Souris / claviers / casques Razer ; SteelSeries et Corsair : casques via HeadsetControl
+- [ ] Souris SteelSeries et Corsair — **sauté : protocole propre à chaque modèle, pas de matériel pour tester**
+- [x] Deux manettes du même type : clé = adresse MAC (les couleurs ne s'inversent plus)
 
 ## 4. Fonctionnalités
-- [ ] Autonomie restante réelle : aujourd'hui c'est une constante (7 h PS5, 6 h PS4, 30 h Xbox, 120 h casque) → la calculer depuis la vitesse de décharge observée
-- [ ] Temps de charge restant : « pleine dans 40 min » (calculé depuis la vitesse de charge observée)
-- [ ] **Page Préférences** (dans le panneau + clic droit sur l'icône → Préférences), chaque option activable / désactivable :
-  - lancer avec Windows
-  - langue
-  - notifications : batterie faible, batterie critique, charge terminée, appareil connecté
-  - seuils d'alerte (20 % / 10 % par défaut)
-  - mode jeu (pas de notifs en plein écran)
-  - point rouge sur l'icône
-  - modèle 3D animé (rotation) on/off
-  - lumière de la manette qui suit la batterie
-  - mise à jour automatique
-  - afficher les appareils déconnectés (grisés) ou les cacher
-- [ ] Mode jeu : pas de notifications quand un jeu est en plein écran, résumé à la sortie du jeu
-- [ ] Notification à la connexion : « DualSense connectée, 64 % »
-- [ ] Éteindre une manette Bluetooth depuis Onyx (pour économiser sa batterie)
-- [ ] Modèle 3D qui reprend la couleur de la lumière choisie pour la vraie manette (la barre LED du modèle s'allume de la même couleur)
-- [ ] Masquer / oublier un appareil
-- [ ] **Renommer n'importe quel appareil** (ex. « Manette DualSense » → « Manette d'Elias ») et surtout quand le nom n'est pas trouvé (ex. « Appareil Bluetooth ») : taper le nom dans le panneau ; sauvegardé dans les réglages
-- [ ] **Réglages des manettes depuis Onyx** :
-  - DualSense : couleur de la lumière (barre LED), LEDs joueur, LED du micro, test des vibrations
-  - DualShock 4 : couleur de la barre lumineuse
-  - possible en USB et Bluetooth (rapport HID de sortie ; en Bluetooth il faut un CRC)
-  - la couleur choisie se remet à chaque reconnexion → Onyx doit la réappliquer
-  - option : barre LED qui suit la batterie (vert → orange → rouge)
-  - limite : Steam ou DS4Windows peuvent écraser la couleur ; Xbox : rien de réglable via XInput (seulement vibrations)
-- [ ] **Réglages des casques via HeadsetControl** (selon le modèle) : sidetone (s'entendre parler), lumières, mise en veille auto, égaliseur
-- [ ] **Langue** :
-  - détection automatique de la langue de Windows
-  - choix de la langue sur la page d'accueil (celle au milieu de l'écran)
-  - modifiable ensuite par clic droit sur l'icône → Langue
-  - langues : français, anglais, espagnol, allemand, italien, portugais
-  - textes de l'interface, du menu et des notifications dans un seul fichier de traductions
-- [ ] **Icône de la barre des tâches = logo Onyx** (plus la batterie) ; garder juste un point rouge quand un appareil est sous 20 %
-- [ ] **Icône visible par défaut dans la barre des tâches** (pas cachée dans la flèche ^) : Windows 11 le permet via le registre (`NotifyIconSettings` → `IsPromoted`) ; seulement au 1er lancement, pour respecter le choix de l'utilisateur ensuite
-- [ ] Mise à jour auto : vérifier la dernière release GitHub au lancement
-- [ ] Barre des tâches en haut / à gauche ou sur un 2e écran : le panneau se place toujours en bas à droite de l'écran principal
-- [ ] (idée) Thème clair
+- [x] Autonomie restante réelle (vitesse de décharge observée, retenue pour la fois suivante)
+- [x] Temps de charge restant (« pleine dans 40 min »)
+- [x] Page Préférences (bouton engrenage + clic droit → Préférences) : démarrage Windows, langue, 4 notifications, seuils, mode jeu, point rouge, animation 3D, lumière selon la batterie, mises à jour, appareils déconnectés
+- [x] Mode jeu : pas de notification en plein écran, résumé à la sortie
+- [x] Notification à la connexion
+- [x] Éteindre une manette Bluetooth
+- [x] Le modèle 3D s'éclaire de la couleur de la lumière choisie (lumière colorée dans la scène : le modèle n'a pas de barre LED séparée)
+- [x] Masquer / oublier un appareil (masqués listés dans les Préférences, avec « Afficher »)
+- [x] Renommer n'importe quel appareil (page réglages de l'appareil, bouton curseurs)
+- [x] Réglages des manettes : couleur, LEDs joueur, LED micro, test vibrations, réappliqués à chaque reconnexion
+- [x] Réglages des casques via HeadsetControl : sidetone, lumières, veille auto, égaliseur
+- [x] Langue : 6 langues, détection Windows, choix sur l'accueil, clic droit → Langue, un seul fichier `ui/i18n.json`
+- [x] Icône = logo Onyx + point rouge sous le seuil ; infobulle avec les niveaux
+- [x] Icône visible par défaut (Windows 11, `IsPromoted`, une seule fois au premier lancement)
+- [x] Mise à jour auto : vérification au lancement, panneau assombri « Mise à jour disponible » → un clic télécharge, remplace l'exe et redémarre
+- [x] Barre des tâches en haut / à gauche / 2e écran : le panneau s'ouvre dans le bon coin du bon écran
+- [ ] (idée) Thème clair — **pas fait**
+
+## À vérifier sur le PC (non testé en headless)
+- Ouvrir le vrai panneau (pywebview) : boutons engrenage / curseurs, pages, menu clic droit
+- Lumière / LEDs / vibrations sur une vraie DualSense ; « Éteindre la manette » en Bluetooth
+- Mise à jour de bout en bout (nécessite le dépôt public et une release plus récente)

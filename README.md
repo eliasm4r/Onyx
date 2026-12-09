@@ -28,8 +28,9 @@ No account, no driver, no window in your way: one icon next to the clock.
 </div>
 
 > [!NOTE]
-> **Early version.** Onyx reads PlayStation, Xbox, Logitech, HyperX and Bluetooth devices today. If one of yours is
-> missing, please [open an issue](https://github.com/eliasm4r/Onyx/issues) with its name: support is added device family by device family.
+> **Early version.** Onyx reads PlayStation, Xbox, Switch, Logitech, Razer, HyperX, SteelSeries / Corsair / Logitech G headsets
+> and Bluetooth devices today. If one of yours is missing, use **Copy diagnostic report** in the right-click menu and paste it into
+> [an issue](https://github.com/eliasm4r/Onyx/issues): support is added device family by device family.
 
 ## Highlights
 
@@ -38,7 +39,15 @@ No account, no driver, no window in your way: one icon next to the clock.
 - **A real 3D model** of your device turns above the list. Pick its colour (Midnight Black, Cosmic Red, Starlight Blue…)
   with the dots under the percentage.
 - **Finds devices by itself.** Turn on a controller or plug in a headset later: it appears within seconds, no setup.
-- **Notifications when it matters:** battery low (20 %), almost empty (10 %), charge finished. Once per charge, never spam.
+- **Real time left.** Onyx watches how fast each battery drains or charges and tells you "3 h left" or "full in 40 min".
+- **Notifications when it matters:** battery low, almost empty, charge finished, device connected. Once per charge, never spam,
+  and silent while a game runs full screen (you get a summary when you leave it).
+- **Controller settings:** DualSense and DualShock 4 light bar colour (or a colour that follows the battery), player LEDs,
+  mic LED, rumble test, turn a Bluetooth controller off. Headsets supported by HeadsetControl: sidetone, lights, auto sleep, equaliser.
+- **Rename, hide or forget** any device, from its settings page (the sliders button).
+- **Preferences** for every notification, thresholds, the red dot on the icon, the 3D animation and more (gear button or right-click → Preferences).
+- **Six languages:** English, French, Spanish, German, Italian, Portuguese. Follows Windows, changeable from the welcome panel or the menu.
+- **Updates itself:** when a new version is out, the panel says so and one click installs it.
 - **Light on your PC.** Devices are read every 5 seconds (each read takes a few milliseconds); the panel only draws while it is open.
 - **Starts with Windows** if you want it to, and stays out of the taskbar's app list.
 
@@ -63,8 +72,12 @@ Onyx now lives next to the clock. If you do not see it, click the **^** arrow an
 
 <br>
 
-Right-click the Onyx icon, choose **Quit**, replace `Onyx.exe` with the new one and start it again.
-Your settings (device colours, start with Windows) are kept.
+Onyx checks for new versions when it starts. When one is out, opening the panel shows **Update available**: click
+**Update now** and Onyx downloads the new version, replaces itself and restarts. You can also use **Install update** in the
+right-click menu, or turn the check off in Preferences.
+
+By hand: right-click the Onyx icon, choose **Quit**, replace `Onyx.exe` with the new one and start it again.
+Your settings are kept.
 
 </details>
 
@@ -76,11 +89,12 @@ Your settings (device colours, start with Windows) are kept.
 | What | Where |
 |---|---|
 | The program | wherever you put `Onyx.exe` |
-| Your settings (device colours) | `%APPDATA%\Onyx\settings.json` |
+| Your settings (preferences, names, colours, lights) | `%APPDATA%\Onyx\settings.json` |
 | Start with Windows | registry value `Onyx` in `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` |
 | "Already set up" marker | registry key `HKCU\Software\Onyx` |
 
-To remove Onyx: untick **Start with Windows** in its right-click menu, quit it, then delete `Onyx.exe` and `%APPDATA%\Onyx`.
+To remove Onyx: right-click its icon → **Uninstall**. It removes the start with Windows entry, the registry key and your
+settings, then quits; delete `Onyx.exe` afterwards.
 
 </details>
 
@@ -97,8 +111,12 @@ To remove Onyx: untick **Start with Windows** in its right-click menu, quit it, 
 | PlayStation DualSense, DualSense Edge | USB, Bluetooth | 10 % steps | yes |
 | PlayStation DualShock 4 | USB, Bluetooth, Sony wireless adapter | 10 % steps | yes |
 | Xbox controllers | Xbox Wireless (XInput) | 4 steps (empty, low, medium, full) | no |
+| Nintendo Switch Pro Controller, Joy-Con | USB, Bluetooth | 5 steps | yes |
 | HyperX Cloud III S Wireless | 2.4 GHz dongle | exact | yes |
+| SteelSeries, Logitech G, Corsair, Roccat… headsets | 2.4 GHz dongle, via [HeadsetControl](https://github.com/Sapd/HeadsetControl) | exact | yes |
+| Other wireless headsets | 2.4 GHz dongle | shown by name, battery not readable | — |
 | Logitech wireless mice and keyboards | Lightspeed / Unifying receiver (HID++ 2.0) | exact | yes |
+| Razer wireless mice, keyboards, headsets | HyperSpeed dongle | exact | yes |
 | Bluetooth headsets, earbuds, mice, keyboards | battery reported by Windows | exact | no |
 
 Devices seen once stay in the list, greyed out, after they are turned off.
@@ -111,8 +129,8 @@ Devices seen once stay in the list, greyed out, after they are turned off.
 <br>
 
 Most 2.4 GHz gaming headsets and mice use a protocol specific to their brand. If yours is not listed above,
-[open an issue](https://github.com/eliasm4r/Onyx/issues) with its exact name. SteelSeries, Corsair, Razer and
-Logitech G headsets are planned next.
+[open an issue](https://github.com/eliasm4r/Onyx/issues) and paste the diagnostic report (right-click the icon →
+**Copy diagnostic report**): it lists every USB device Onyx sees, so support can be added.
 
 Bluetooth devices only show up if Windows itself shows their battery in *Settings → Bluetooth & devices*.
 
@@ -142,8 +160,8 @@ rest of the time. The 3D view only renders while the panel is open.
 
 <br>
 
-Windows hides new icons by default. Click **^** and drag the Onyx icon onto the taskbar, or turn it on in
-*Settings → Personalisation → Taskbar → Other system tray icons*.
+On Windows 11 Onyx puts its icon on the taskbar the first time. If Windows still hides it, click **^** and drag the
+Onyx icon onto the taskbar, or turn it on in *Settings → Personalisation → Taskbar → Other system tray icons*.
 
 </details>
 
@@ -165,14 +183,14 @@ python -m PyInstaller Onyx.spec   # build dist\Onyx.exe
 - 3D models from Sketchfab, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/):
   "Playstation 5 Dualsense" by AHarmlessPotato, "DualShock 4 PlayStation Controller" by shaielwolf,
   "Black XBOX Controller" by CREATRBOI, "Wireless gaming headset with microphone" by NABEEL619,
-  "PC wireless mouse" by che_be.
+  "PC wireless mouse" by che_be, "AirPods Pro" by Jed Falcone, "Logitech mechanical gaming keyboard" by BlackCube.
 - [three.js](https://threejs.org) (MIT) for the 3D view; [pywebview](https://pywebview.flowrl.com) and
   [pystray](https://github.com/moses-palmer/pystray) for the panel and the icon; [hidapi](https://github.com/libusb/hidapi) to talk to the devices.
-- [HeadsetControl](https://github.com/Sapd/HeadsetControl) (GPL-3.0), bundled in `bin/` for the upcoming headset support.
+- [HeadsetControl](https://github.com/Sapd/HeadsetControl) (GPL-3.0), bundled in `bin/` to read and set many gaming headsets.
 - Report layouts of the PlayStation controllers from the Linux `hid-playstation` driver.
 - [Inter](https://rsms.me/inter/) font (OFL).
 
 ## Legal
 
-Onyx is free software under the [GPL-3.0](LICENSE). It is not affiliated with Sony, Microsoft, Logitech, HP/HyperX or any
+Onyx is free software under the [GPL-3.0](LICENSE). It is not affiliated with Sony, Microsoft, Nintendo, Logitech, Razer, SteelSeries, Corsair, HP/HyperX or any
 other brand named here; their names are only used to say which devices work.

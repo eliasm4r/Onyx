@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <title>Onyx</title>
 <!-- Modèles 3D CC BY 4.0 (Sketchfab) : "Playstation 5 Dualsense" AHarmlessPotato, "DualShock 4 PlayStation Controller" shaielwolf,
-     "Black XBOX Controller" CREATRBOI, "Wireless gaming headset with microphone" NABEEL619, "PC wireless mouse" che_be -->
+     "Black XBOX Controller" CREATRBOI, "Wireless gaming headset with microphone" NABEEL619, "PC wireless mouse" che_be,
+     "AirPods Pro" Jed Falcone, "Logitech mechanical gaming keyboard" BlackCube -->
 <style>
 :root{ --low:#ff5c82; --ok:#6ccb5f; --fill:#ecebf1; --text:#f3f1f8; --muted:#8e8a99; --line:rgba(255,255,255,.06); }
 *{box-sizing:border-box;margin:0}
@@ -86,6 +87,62 @@ body.welcome .tile svg{width:16px;height:16px}
 .wfoot button{border:0;padding:9px 18px;background:var(--text);color:#141416;font:800 italic 12.5px Inter,"Segoe UI",sans-serif;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;
   clip-path:polygon(9px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 9px)}   /* coins coupés comme la lame */
 .wfoot button:hover{background:#fff}
+.whead select{font:600 11.5px Inter,"Segoe UI",sans-serif;color:var(--text);padding:3px 6px;border:0;border-radius:999px;background:rgba(255,255,255,.08);cursor:pointer}
+.whead select option,.pbody select option{background:#26262a}
+
+/* --- boutons de l'en-tête --- */
+.top{right:84px}
+.tools{position:absolute;right:12px;top:11px;display:flex;gap:2px;z-index:1}
+.ib{width:30px;height:30px;display:grid;place-items:center;padding:0;border:0;border-radius:8px;background:none;color:var(--muted);cursor:pointer}
+.ib:hover{background:rgba(255,255,255,.07);color:var(--text)}
+.ib:focus-visible,.pbody :focus-visible{outline:2px solid var(--text);outline-offset:1px}
+.ib svg{width:17px;height:17px}
+
+/* --- pages : préférences, réglages d'un appareil --- */
+.page{display:none}
+body.paged .hero,body.paged .list{display:none}
+body.paged .page{display:block}
+.phead{display:flex;align-items:center;gap:6px;padding:10px 12px 8px 8px;border-bottom:1px solid var(--line)}
+.phead b{font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pbody{max-height:520px;overflow-y:auto;padding:4px 14px 14px}
+.pbody::-webkit-scrollbar{width:6px}.pbody::-webkit-scrollbar-thumb{background:rgba(255,255,255,.15);border-radius:3px}
+.pbody h2{margin:14px 0 4px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.opt{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:34px;font-size:12.5px}
+.opt span{min-width:0}
+.pbody input[type=text]{width:100%;margin-top:4px;padding:8px 10px;border:1px solid rgba(255,255,255,.12);border-radius:8px;background:rgba(255,255,255,.04);color:var(--text);font:inherit}
+.pbody input[type=text]:focus{outline:none;border-color:rgba(255,255,255,.4)}
+.pbody select{padding:5px 8px;border:1px solid rgba(255,255,255,.12);border-radius:7px;background:#26262a;color:var(--text);font:inherit;font-size:12px;cursor:pointer}
+.pbody input[type=range]{width:130px;accent-color:var(--text)}
+.tg{appearance:none;flex:none;position:relative;width:34px;height:20px;margin:0;border-radius:999px;background:rgba(255,255,255,.16);cursor:pointer;transition:background .15s}
+.tg::after{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .15s}
+.tg:checked{background:var(--ok)}.tg:checked::after{transform:translateX(14px)}
+.tg:disabled{opacity:.4;cursor:default}
+.seg{display:flex;gap:3px}
+.seg button{min-width:28px;padding:4px 7px;border:0;border-radius:6px;background:rgba(255,255,255,.07);color:var(--text);font:inherit;font-size:11.5px;cursor:pointer}
+.seg button.on{background:var(--text);color:#141416}
+.dots{display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:6px 0 4px}
+.dots button{width:20px;height:20px;padding:0;border:0;border-radius:50%;background:var(--c);cursor:pointer;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
+.dots button.on{box-shadow:0 0 0 2px #1c1c1f,0 0 0 3.5px var(--text)}
+.dots button.none{background:conic-gradient(#ff4040,#ffd040,#40ff70,#40c0ff,#a040ff,#ff4040)}
+.dots input[type=color]{width:22px;height:22px;padding:0;border:0;background:none;cursor:pointer}
+.dots.disabled{opacity:.35;pointer-events:none}
+.hint{font-size:11.5px;color:var(--muted);margin-top:2px}
+.btn{display:block;width:100%;margin-top:8px;padding:8px 10px;border:0;border-radius:8px;background:rgba(255,255,255,.07);color:var(--text);font:inherit;font-size:12.5px;text-align:left;cursor:pointer}
+.btn:hover{background:rgba(255,255,255,.11)}
+.btn.danger{color:var(--low)}
+.btn.small{display:inline-block;width:auto;margin:0;padding:4px 10px;font-size:11.5px}
+.ver{margin-top:12px;font-size:11px;color:var(--muted);text-align:center}
+
+/* --- mise à jour : le panneau s'assombrit, une carte propose de mettre à jour --- */
+.upd{position:fixed;inset:0;z-index:5;display:none;place-items:center;padding:18px;background:rgba(8,8,10,.72);backdrop-filter:blur(3px)}
+body.update .upd{display:grid}
+.upd .card{width:100%;padding:18px 16px 14px;border-radius:12px;background:#26262b;box-shadow:0 10px 40px rgba(0,0,0,.5);text-align:center}
+.upd .card img{width:38px;height:38px}
+.upd b{display:block;margin-top:8px;font-size:15px}
+.upd p{margin:6px 0 14px;font-size:12px;color:var(--muted)}
+.upd button{display:block;width:100%;padding:9px;border:0;border-radius:8px;font:600 12.5px Inter,"Segoe UI",sans-serif;cursor:pointer}
+#uGo{background:var(--text);color:#141416}#uGo:disabled{opacity:.6;cursor:default}
+#uLater{margin-top:6px;background:none;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -97,25 +154,40 @@ body.welcome .tile svg{width:16px;height:16px}
   <path id="i-buds" d="M7 3a4 4 0 0 1 4 4v1a3 3 0 0 1-2 2.8V19a1.5 1.5 0 0 1-3 0v-8.2A4 4 0 0 1 7 3zm10 0a4 4 0 0 0-4 4v1a3 3 0 0 0 2 2.8V19a1.5 1.5 0 0 0 3 0v-8.2A4 4 0 0 0 17 3z"/>
   <path id="i-batt" fill-rule="evenodd" d="M3 7h15a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm0 2v6h15V9zm18 1h1.5v4H21z"/>
   <path id="i-bolt" d="M13 1 4 14h7l-1 9 9-13h-7z"/>
+  <path id="i-gear" fill-rule="evenodd" d="M10.3 2h3.4l.5 2.6 1.7.8 2.3-1.4 2.4 2.4-1.4 2.3.8 1.7 2.6.5v3.4l-2.6.5-.8 1.7 1.4 2.3-2.4 2.4-2.3-1.4-1.7.8-.5 2.6h-3.4l-.5-2.6-1.7-.8-2.3 1.4-2.4-2.4 1.4-2.3-.8-1.7L2 13.7v-3.4l2.6-.5.8-1.7L4 5.8l2.4-2.4 2.3 1.4 1.7-.8zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/>
+  <path id="i-sliders" d="M3 6h9.2a2.5 2.5 0 0 1 4.6 0H21v2h-4.2a2.5 2.5 0 0 1-4.6 0H3zm0 10h3.2a2.5 2.5 0 0 1 4.6 0H21v2H10.8a2.5 2.5 0 0 1-4.6 0H3z"/>
+  <path id="i-back" d="M15.5 4 7.5 12l8 8 1.4-1.4L10.3 12l6.6-6.6z"/>
 </defs></svg>
 
 <div class="whead">
   <svg class="mark" viewBox="0 0 256 256" aria-hidden="true"><defs><mask id="wmk"><rect width="256" height="256" fill="#fff"/>
     <rect x="-60" y="117" width="376" height="22" fill="#000" transform="rotate(-40 128 128)"/></mask></defs>
     <path mask="url(#wmk)" fill="#fff" fill-rule="evenodd" d="M128 34L209.4 81V175L128 222L46.6 175V81Z M128 78L84.7 103V153L128 178L171.3 153V103Z"/></svg>
-  <div class="bar"><h1><img src="logo.svg" alt="">ONYX</h1><span class="pill" id="wsub">Recherche…</span></div>
-  <p>Tes batteries, toujours en bas à droite. Un appareil allumé plus tard s’ajoute tout seul.</p>
+  <div class="bar"><h1><img src="logo.svg" alt="">ONYX</h1><select id="wlang" aria-label="Language"></select><span class="pill" id="wsub">…</span></div>
+  <p data-t="tagline"></p>
 </div>
 <div class="hero" id="hero">
   <canvas id="c"></canvas>
   <svg class="glyph" viewBox="0 0 24 24"><use id="glyph" fill="currentColor"/></svg>
   <div class="top"><b id="heroName"></b><span id="heroSub"></span></div>
-  <div class="foot"><div class="big" id="heroPct"></div><div class="sw" id="sw" role="group" aria-label="Couleur du modèle"></div></div>
+  <div class="tools">
+    <button class="ib" id="bDev" data-ta="device_settings"><svg viewBox="0 0 24 24"><use href="#i-sliders" fill="currentColor"/></svg></button>
+    <button class="ib" id="bPrefs" data-ta="prefs"><svg viewBox="0 0 24 24"><use href="#i-gear" fill="currentColor"/></svg></button>
+  </div>
+  <div class="foot"><div class="big" id="heroPct"></div><div class="sw" id="sw" role="group" data-ta="model_color"></div></div>
 </div>
-<div class="list" id="list"><div class="empty">Recherche des appareils…</div></div>
+<div class="list" id="list"><div class="empty" data-t="searching_devices"></div></div>
+<div class="page" id="page">
+  <div class="phead"><button class="ib" id="back" data-ta="back"><svg viewBox="0 0 24 24"><use href="#i-back" fill="currentColor"/></svg></button><b id="ptitle"></b></div>
+  <div class="pbody" id="pbody"></div>
+</div>
 <div class="wfoot">
-  <label><input type="checkbox" id="auto" checked>Lancer avec Windows</label>
-  <button id="done">Terminer</button>
+  <label><input type="checkbox" id="auto" checked><span data-t="autostart"></span></label>
+  <button id="done" data-t="done"></button>
+</div>
+<div class="upd" id="upd" role="dialog" aria-modal="true" aria-labelledby="uTitle">
+  <div class="card"><img src="logo.svg" alt=""><b id="uTitle" data-t="u_title"></b><p id="uBody"></p>
+    <button id="uGo" data-t="u_install"></button><button id="uLater" data-t="u_later"></button></div>
 </div>
 
 <script type="importmap">
@@ -191,15 +263,15 @@ const MODELS = {
 };
 // coloris officiels de chaque appareil : [nom, teinte (null = couleur d'origine du modèle), pastille]
 const SWATCHES = {
-  ps5: [['Midnight Black', null, '#1b1b1f'], ['Blanc', '#ffffff', '#ececef'], ['Cosmic Red', '#a3162c'], ['Starlight Blue', '#3d6fd4'],
+  ps5: [['Midnight Black', null, '#1b1b1f'], ['@c_white', '#ffffff', '#ececef'], ['Cosmic Red', '#a3162c'], ['Starlight Blue', '#3d6fd4'],
         ['Nova Pink', '#ecb5c8'], ['Galactic Purple', '#51309a']],
   ps4: [['Jet Black', null, '#1b1b1f'], ['Glacier White', '#e9e9ec'], ['Magma Red', '#b11423'], ['Wave Blue', '#1d58c4'],
         ['Electric Purple', '#5a2ca0'], ['Gold', '#b39858']],
   xbox: [['Carbon Black', null, '#1b1b1f'], ['Robot White', '#ececee'], ['Pulse Red', '#c3122b'], ['Shock Blue', '#2e78d6'],
          ['Deep Pink', '#d6457d'], ['Electric Volt', '#c6dc1e']],
-  headset: [['Noir', null, '#1b1b1f'], ['Blanc', '#e8e8ec']],
-  mouse: [['Noir', null, '#1b1b1f'], ['Blanc', '#ececee'], ['Gris', '#6f7278']],
-  keyboard: [['Rouge', null, '#e0180c'], ['Blanc', '#f2f2f2'], ['Bleu', '#2f6bff'], ['Cyan', '#22d3e6'], ['Vert', '#35d04a'], ['Violet', '#8a4dff']],
+  headset: [['@c_black', null, '#1b1b1f'], ['@c_white', '#e8e8ec']],
+  mouse: [['@c_black', null, '#1b1b1f'], ['@c_white', '#ececee'], ['@c_gray', '#6f7278']],
+  keyboard: [['@c_red', null, '#e0180c'], ['@c_white', '#f2f2f2'], ['@c_blue', '#2f6bff'], ['@c_cyan', '#22d3e6'], ['@c_green', '#35d04a'], ['@c_purple', '#8a4dff']],
 };
 
 const loader = new GLTFLoader(), cache = {};
@@ -214,38 +286,58 @@ function model(t){
 
 /* ---------------- données ---------------- */
 const $ = id => document.getElementById(id);
-const ICON = {ps5:'i-pad', ps4:'i-pad', xbox:'i-pad', headset:'i-hx', mouse:'i-mouse', keyboard:'i-kb', earbuds:'i-buds'};
+const ICON = {ps5:'i-pad', ps4:'i-pad', xbox:'i-pad', switch:'i-pad', headset:'i-hx', mouse:'i-mouse', keyboard:'i-kb', earbuds:'i-buds'};
 const icon = t => ICON[t] || 'i-batt';
 const bolt = '<svg viewBox="0 0 24 24"><use href="#i-bolt" fill="currentColor"/></svg>';
-let devs = [], sel = null, visible = false, current = null, scanned = false;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+let devs = [], sel = null, visible = false, current = null, scanned = false, page = null, later = false;
+let S = {t:{}, prefs:{}, hidden:[], langs:{}};   // état envoyé par Python : textes, préférences…
+const t = (k, v = {}) => (S.t[k] ?? k).replace(/\{(\w+)\}/g, (_, x) => v[x]);
+const api = () => window.pywebview?.api;
 
-function fmtH(h){ return h >= 1 ? `${Math.round(h)} h restantes` : `${Math.max(1,Math.round(h*60))} min restantes`; }
+const dur = (h, kh, km) => h >= 1 ? t(kh, {n: Math.round(h)}) : t(km, {n: Math.max(1, Math.round(h*60))});
 const full = d => d.chg && d.pct >= 100;
+const isLow = d => d.on && d.pct != null && d.pct <= (S.prefs.low ?? 20) && !d.chg;
 // liste : autonomie ou état de charge ; en-tête : liaison seulement (pas de doublon)
 function rowStatus(d){
-  if (!d.on) return 'Déconnecté';
-  if (d.chg) return full(d) ? 'Chargé' : 'En charge';
-  return d.hours ? fmtH(d.hours*d.pct/100) : d.link;
+  if (!d.on) return t('disconnected');
+  if (d.pct == null) return t('unreadable');
+  if (d.chg) return full(d) ? t('charged') : d.full_in ? `${t('charging')} · ${dur(d.full_in, 'full_in_h', 'full_in_min')}` : t('charging');
+  return d.left ? dur(d.left, 'h_left', 'min_left') : d.link;
 }
 function heroStatus(d){
-  if (!d.on) return 'Déconnecté';
-  return d.chg ? `${bolt} ${full(d) ? 'Chargé' : 'En charge'} · ${d.link}` : d.link;
+  if (!d.on) return t('disconnected');
+  if (d.pct == null) return `${esc(d.link)} · ${t('unreadable')}`;
+  return d.chg ? `${bolt} ${full(d) ? t('charged') : t('charging')} · ${esc(d.link)}` : esc(d.link);
 }
 const welcome = () => document.body.classList.contains('welcome');
-const refit = () => window.pywebview?.api.fit(Math.ceil(innerWidth*devicePixelRatio), Math.ceil(document.body.scrollHeight*devicePixelRatio));
+const refit = () => api()?.fit(Math.ceil(innerWidth*devicePixelRatio), Math.ceil(document.body.scrollHeight*devicePixelRatio));
 
 $('sw').addEventListener('click', e => {
   const b = e.target.closest('button'), d = devs.find(x => x.k === sel); if (!b || !d) return;
-  d.color = b.dataset.c || null; window.pywebview?.api.set_color(d.k, d.color); select(sel);
+  d.color = b.dataset.c || null; api()?.set_color(d.k, d.color); select(sel);
 });
 
-// appelé par Python : [{k, type, name, link, pct, chg, on, hours, color}]
+// appelé par Python : textes de la langue choisie, préférences, appareils masqués, mise à jour disponible
+window.setState = st => {
+  const relang = st.lang !== S.lang; S = st;
+  document.documentElement.lang = st.lang;
+  document.querySelectorAll('[data-t]').forEach(e => e.textContent = t(e.dataset.t));
+  document.querySelectorAll('[data-ta]').forEach(e => { e.title = t(e.dataset.ta); e.setAttribute('aria-label', e.title); });
+  $('wlang').innerHTML = Object.entries(st.langs).map(([c, n]) => `<option value="${c}" ${c === st.lang ? 'selected' : ''}>${esc(n)}</option>`).join('');
+  $('uBody').textContent = t('u_body', {v: st.update});
+  if (relang){ const d = devs; devs = []; setDevices(d); }   // textes de la liste dans la nouvelle langue
+  if (page === 'prefs') renderPage();
+  showUpdate();
+};
+
+// appelé par Python : [{k, type, name, orig, link, pct (null = illisible), chg, on, left, full_in, color, light, pad, cfg…}]
 window.setDevices = list => {
   if (!list.length){
-    $('list').innerHTML = `<div class="empty">${scanned || welcome() ? 'Aucun appareil pour l’instant. Allume ou branche une manette, un casque, une souris… il apparaîtra ici.' : 'Recherche des appareils…'}</div>`;
+    $('list').innerHTML = `<div class="empty">${scanned || welcome() ? t('none') : t('searching_devices')}</div>`;
   } else if (list.map(d => d.k).join() !== devs.map(d => d.k).join()){
     $('list').innerHTML = list.map(d => `
-      <div class="row" data-k="${d.k}">
+      <div class="row" data-k="${esc(d.k)}">
         <div class="tile"><svg viewBox="0 0 24 24"><use href="#${icon(d.type)}" fill="currentColor"/></svg></div>
         <div class="meta"><b></b><span></span></div>
         <div class="val"><span></span><span class="batt"><i></i>${bolt}</span></div>
@@ -254,17 +346,18 @@ window.setDevices = list => {
   }
   scanned = true; devs = list;
   const n = list.length;
-  $('wsub').textContent = n ? `${n} appareil${n > 1 ? 's' : ''}` : 'Recherche…';
+  $('wsub').textContent = n ? t(n > 1 ? 'n_devices' : 'n_device', {n}) : t('searching');
   for (const d of list){
-    const row = document.querySelector(`.row[data-k="${d.k}"]`);
-    row.classList.toggle('low', d.on && d.pct <= 20 && !d.chg);
+    const row = [...document.querySelectorAll('.row')].find(r => r.dataset.k === d.k), known = d.on && d.pct != null;
+    row.classList.toggle('low', isLow(d));
     row.classList.toggle('off', !d.on); row.classList.toggle('chg', d.on && d.chg);
     row.querySelector('.meta b').textContent = d.name;
     row.querySelector('.meta span').textContent = rowStatus(d);
-    row.querySelector('.val span').textContent = d.on ? d.pct + ' %' : '—';
-    row.querySelector('.batt i').style.width = (d.on ? d.pct : 0) + '%';
+    row.querySelector('.val span').textContent = known ? d.pct + ' %' : '—';
+    row.querySelector('.batt i').style.width = (known ? d.pct : 0) + '%';
   }
   select(list.some(d => d.k === sel) ? sel : list[0]?.k);
+  if (page && page !== 'prefs' && !list.some(d => d.k === page)) closePage();   // appareil oublié / masqué
   refit();
 };
 
@@ -272,14 +365,15 @@ function select(k){
   sel = k; const d = devs.find(x => x.k === k); if (!d) return;
   document.querySelectorAll('.row').forEach(r => r.classList.toggle('sel', r.dataset.k === k));
   $('heroName').textContent = d.name; $('heroSub').innerHTML = heroStatus(d);
-  $('heroPct').innerHTML = d.on ? `${d.pct}<small>%</small>` : '—';
+  $('heroPct').innerHTML = d.on && d.pct != null ? `${d.pct}<small>%</small>` : '—';
   const h = $('hero');
-  h.classList.toggle('low', d.on && d.pct <= 20 && !d.chg);
+  h.classList.toggle('low', isLow(d));
   h.classList.toggle('chg', d.on && d.chg); h.classList.toggle('off', !d.on);
   h.classList.toggle('flat', !MODELS[d.type]);
   $('glyph').setAttribute('href', '#' + icon(d.type));
-  $('sw').innerHTML = (SWATCHES[d.type] || []).map(([n, c, show]) =>
-    `<button style="--c:${show || c}" title="${n}" aria-label="${n}" data-c="${c ?? ''}" class="${(c || null) === (d.color || null) ? 'on' : ''}"></button>`).join('');
+  $('sw').innerHTML = (SWATCHES[d.type] || []).map(([n, c, show]) => { n = n[0] === '@' ? t(n.slice(1)) : n;
+    return `<button style="--c:${show || c}" title="${n}" aria-label="${n}" data-c="${c ?? ''}" class="${(c || null) === (d.color || null) ? 'on' : ''}"></button>`; }).join('');
+  glow.color.set(d.light || '#000'); glow.intensity = d.on && d.light ? 9 : 0;   // la lumière de la vraie manette éclaire le modèle
   if (!MODELS[d.type]){ if (current) current.pivot.visible = false; current = null; return; }
   model(d.type).then(m => {
     if (sel !== k || !m) return;
@@ -288,25 +382,120 @@ function select(k){
     if (m.color !== (d.color || null)){ m.color = d.color || null; MODELS[d.type].paint?.(m.g, m.color); }
   });
 }
+const glow = new THREE.PointLight(0x000000, 0, 6, 1.2); glow.position.set(0, .9, -1.4); scene.add(glow);
 
-window.setWelcome = v => { document.body.classList.toggle('welcome', v); refit(); };
-$('done').addEventListener('click', () => window.pywebview?.api.finish($('auto').checked));
+/* ---------------- pages ---------------- */
+window.openPage = p => { page = p; document.body.classList.add('paged'); renderPage(); refit(); };
+function closePage(){ page = null; document.body.classList.remove('paged'); select(sel); refit(); }
+$('bPrefs').addEventListener('click', () => openPage('prefs'));
+$('bDev').addEventListener('click', () => sel && openPage(sel));
+$('back').addEventListener('click', closePage);
+
+const toggle = (id, on, dis = false) => `<input type="checkbox" class="tg" id="${id}" ${on ? 'checked' : ''} ${dis ? 'disabled' : ''}>`;
+const opt = (label, ctl) => `<label class="opt"><span>${label}</span>${ctl}</label>`;
+const select_ = (id, items, cur) => `<select id="${id}">${cur === -1 ? '<option value="" disabled selected hidden>—</option>' : ''}${items.map(([v, n]) => `<option value="${esc(v)}" ${String(v) === String(cur) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
+const LIGHTS = [['#ff0000', 'c_red'], ['#ff6a00', 'c_orange'], ['#00d040', 'c_green'], ['#00c8ff', 'c_cyan'], ['#0040ff', 'c_blue'],
+                ['#8a2bff', 'c_purple'], ['#ff3cac', 'c_pink'], ['#ffffff', 'c_white']];
+const PREF_GROUPS = [['p_general', ['autostart', 'auto_update']],
+                     ['p_notifs', ['notify_low', 'notify_critical', 'notify_full', 'notify_connect', 'game_mode']],
+                     ['p_display', ['red_dot', 'spin', 'show_off']], ['p_controllers', ['light_battery']]];
+
+function renderPage(){
+  const b = $('pbody');
+  if (page === 'prefs'){
+    $('ptitle').textContent = t('prefs');
+    const pv = n => n === 'autostart' ? S.autostart : S.prefs[n];
+    b.innerHTML = opt(t('language'), select_('pLang', Object.entries(S.langs), S.lang)) +
+      PREF_GROUPS.map(([g, names]) => `<h2>${t(g)}</h2>` + names.map(n => opt(t(n), toggle('p_' + n, pv(n)))).join('') +
+        (g === 'p_notifs' ? opt(t('low_at'), select_('p_low', [10, 15, 20, 25, 30, 40, 50].map(v => [v, v + ' %']), S.prefs.low)) +
+                            opt(t('critical_at'), select_('p_critical', [5, 10, 15].map(v => [v, v + ' %']), S.prefs.critical)) : '')).join('') +
+      (S.hidden.length ? `<h2>${t('hidden_devices')}</h2>` + S.hidden.map(h =>
+        `<div class="opt"><span>${esc(h.name || h.k)}</span><button class="btn small" data-unhide="${esc(h.k)}">${t('show')}</button></div>`).join('') : '') +
+      `<h2>Onyx</h2><button class="btn" id="pReport">${t('copy_report')}</button><button class="btn danger" id="pUninstall">${t('uninstall')}</button>
+       <div class="ver">Onyx ${esc(S.version)}</div>`;
+    b.querySelectorAll('.tg').forEach(e => e.addEventListener('change', () => api()?.set_pref(e.id.slice(2), e.checked)));
+    b.querySelectorAll('#p_low,#p_critical').forEach(e => e.addEventListener('change', () => api()?.set_pref(e.id.slice(2), +e.value)));
+    $('pLang').addEventListener('change', e => api()?.set_lang(e.target.value));
+    b.querySelectorAll('[data-unhide]').forEach(e => e.addEventListener('click', () => api()?.unhide(e.dataset.unhide)));
+    $('pReport').addEventListener('click', () => api()?.report());
+    $('pUninstall').addEventListener('click', () => api()?.uninstall());
+    return;
+  }
+  const d = devs.find(x => x.k === page); if (!d) return closePage();
+  const cfg = d.cfg || {}, caps = (d.caps || []).join(' ');
+  $('ptitle').textContent = d.name;
+  let h = `<label><span class="hint">${t('name')}</span><input type="text" id="dName" maxlength="40" value="${d.name !== d.orig ? esc(d.name) : ''}" placeholder="${esc(d.orig)}"></label>`;
+  if (d.pad){
+    const auto = S.prefs.light_battery;
+    h += `<h2>${t('light')}</h2><div class="dots ${auto ? 'disabled' : ''}" id="dLight">
+        <button class="none ${cfg.color ? '' : 'on'}" data-c="" title="—" aria-label="—"></button>` +
+      LIGHTS.map(([c, n]) => { n = S.t[n] ?? n; return `<button style="--c:${c}" data-c="${c}" title="${n}" aria-label="${n}" class="${cfg.color === c ? 'on' : ''}"></button>`; }).join('') +
+      `<input type="color" id="dPick" value="${cfg.color || '#ffffff'}" aria-label="${t('light')}"></div>` + (auto ? `<div class="hint">${t('light_follows')}</div>` : '');
+    if (d.type === 'ps5'){
+      h += opt(t('player_leds'), `<div class="seg" id="dPlayer">${[0, 1, 2, 3, 4].map(n =>
+             `<button data-n="${n}" class="${(cfg.player ?? -1) === n ? 'on' : ''}" title="${n ? t('player', {n}) : t('off')}">${n || '–'}</button>`).join('')}</div>`) +
+           opt(t('mic_led'), toggle('dMic', cfg.mic));
+    }
+    h += `<button class="btn" id="dVib" ${d.on ? '' : 'disabled'}>${t('vibrate')}</button>`;
+    if (d.on && d.link === 'Bluetooth' && d.mac) h += `<button class="btn" id="dOff">${t('power_off')}</button>`;
+  }
+  if (d.hc && d.on){
+    if (caps.includes('sidetone')) h += opt(t('sidetone'), `<input type="range" id="hSide" min="0" max="128" value="0">`);
+    if (caps.includes('lights')) h += opt(t('lights'), toggle('hLights', true));
+    if (caps.includes('inactive')) h += opt(t('inactive'), select_('hIdle', [[0, t('never')], ...[5, 10, 15, 30, 60, 90].map(n => [n, t('minutes', {n})])], -1));
+    if (caps.includes('equalizer preset') && d.presets?.length) h += opt(t('eq'), select_('hEq', d.presets.map((n, i) => [i, n]), -1));
+  }
+  h += `<div style="display:flex;gap:8px;margin-top:14px"><button class="btn" id="dHide">${t('hide')}</button>` +
+       (d.on ? '' : `<button class="btn danger" id="dForget">${t('forget')}</button>`) + '</div>';
+  b.innerHTML = h;
+  const k = d.k, on = (id, ev, f) => $(id)?.addEventListener(ev, f);
+  on('dName', 'change', e => api()?.rename(k, e.target.value));
+  on('dLight', 'click', e => { const x = e.target.closest('button'); if (!x) return; setLight(x.dataset.c || null); });
+  on('dPick', 'change', e => setLight(e.target.value));
+  function setLight(c){ cfg.color = c; d.cfg = cfg; api()?.pad(k, 'color', c);
+    $('dLight').querySelectorAll('button').forEach(x => x.classList.toggle('on', (x.dataset.c || null) === c)); }
+  on('dPlayer', 'click', e => { const x = e.target.closest('button'); if (!x) return; cfg.player = +x.dataset.n; d.cfg = cfg; api()?.pad(k, 'player', cfg.player);
+    $('dPlayer').querySelectorAll('button').forEach(y => y.classList.toggle('on', y === x)); });
+  on('dMic', 'change', e => { cfg.mic = e.target.checked; d.cfg = cfg; api()?.pad(k, 'mic', cfg.mic); });
+  on('dVib', 'click', () => api()?.vibrate(k));
+  on('dOff', 'click', () => api()?.power_off(k));
+  on('hSide', 'change', e => api()?.headset(k, 'sidetone', +e.target.value));
+  on('hLights', 'change', e => api()?.headset(k, 'lights', e.target.checked ? 1 : 0));
+  on('hIdle', 'change', e => api()?.headset(k, 'inactive', +e.target.value));
+  on('hEq', 'change', e => api()?.headset(k, 'eq', +e.target.value));
+  on('dHide', 'click', () => { api()?.hide_device(k, d.name); closePage(); });
+  on('dForget', 'click', () => { api()?.forget(k); closePage(); });
+}
+
+/* ---------------- mise à jour ---------------- */
+function showUpdate(){ document.body.classList.toggle('update', !!S.update && visible && !later && !welcome()); }
+$('uLater').addEventListener('click', () => { later = true; showUpdate(); });
+$('uGo').addEventListener('click', async () => {
+  $('uGo').disabled = true; $('uGo').textContent = t('u_busy');
+  const ok = await api()?.install_update();
+  if (!ok){ $('uGo').disabled = false; $('uGo').textContent = t('u_install'); }
+});
+
+window.setWelcome = v => { document.body.classList.toggle('welcome', v); showUpdate(); refit(); };
+$('done').addEventListener('click', () => api()?.finish($('auto').checked));
+$('wlang').addEventListener('change', e => api()?.set_lang(e.target.value));
 
 /* ---------------- rendu : seulement quand la fenêtre est affichée ---------------- */
 function resize(){ renderer.setSize(canvas.clientWidth, canvas.clientHeight, false); cam.aspect = canvas.clientWidth/canvas.clientHeight; cam.updateProjectionMatrix(); }
-window.setVisible = v => { visible = v; if (v && !welcome()) resize(); };
+window.setVisible = v => { visible = v; later = false; if (v && !welcome()) resize(); if (!v && page) closePage(); showUpdate(); };
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const dt = clock.getDelta(), m = current; if (!visible || !m || welcome()) return;
   if (canvas.width !== Math.round(canvas.clientWidth*renderer.getPixelRatio())) resize();   // canvas encore à 0 après l'accueil
-  if (!reduce) m.pivot.rotation.y += dt*.55;
-  m.pivot.position.y = reduce ? 0 : Math.sin(clock.elapsedTime*1.5)*.05;
+  const still = reduce || S.prefs.spin === false;
+  if (!still) m.pivot.rotation.y += dt*.55;
+  m.pivot.position.y = still ? 0 : Math.sin(clock.elapsedTime*1.5)*.05;
   shadow.position.y = m.bottom - .12; shadow.material.opacity = .6 - Math.sin(clock.elapsedTime*1.5)*.1;
   renderer.render(scene, cam);
 });
 addEventListener('resize', resize);
-addEventListener('keydown', e => { if (e.key === 'Escape') window.pywebview?.api.close(); });
+addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (document.body.classList.contains('update')){ later = true; showUpdate(); } else if (page) closePage(); else api()?.close(); });
 let focused = false;   // n'envoie la perte de focus que si la fenêtre a déjà eu le focus (clic sur l'icône)
 addEventListener('focus', () => focused = true);
 addEventListener('blur', () => { if (focused) window.pywebview?.api.blur(); });   // Python vérifie le vrai premier plan

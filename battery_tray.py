@@ -1,66 +1,166 @@
 """Onyx : batteries des manettes, casques, souris… dans la barre des tâches. Clic sur l'icône = panneau 3D (ui/panel.html).
 Les appareils sont relus toutes les 5 s (2 s panneau ouvert) ; le reste du temps tout dort."""
-import ctypes, json, os, subprocess, sys, tempfile, threading, time, urllib.request, winreg
+import ctypes, json, os, platform, shutil, subprocess, sys, tempfile, threading, time, urllib.request, winreg
 from ctypes import wintypes
 import pystray, webview
 import devices as D
 from PIL import Image, ImageDraw
 
+VERSION, REPO = '0.2.0', 'eliasm4r/Onyx'
 POLL_S, POLL_OPEN_S = 5, 2                           # relecture : panneau fermé / ouvert (lecture HID ~quelques ms)
-LOW, GREEN, WHITE = (255, 77, 125), (108, 203, 95), (240, 240, 244)
+LOW = (255, 77, 125)
 WIDTH = 320                                          # largeur du panneau en px CSS
 HERE = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__)))   # dossier des fichiers, aussi dans le .exe
+NO_WINDOW = 0x08000000
 
 u32 = ctypes.windll.user32
 u32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))   # pixels physiques partout : curseur, icône, fenêtre
 u32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND] + [ctypes.c_int] * 4 + [wintypes.UINT]
 u32.SetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_ssize_t]
 u32.GetWindowLongPtrW.restype = ctypes.c_ssize_t
+u32.MonitorFromPoint.argtypes, u32.MonitorFromPoint.restype = [wintypes.POINT, wintypes.DWORD], ctypes.c_void_p
+
+
+# ---------------------------------------------------------------- réglages et langue
+PREFS = dict(notify_low=True, notify_critical=True, notify_full=True, notify_connect=True, low=20, critical=10,
+             game_mode=True, red_dot=True, spin=True, light_battery=False, auto_update=True, show_off=True)
+I18N = json.load(open(os.path.join(HERE, 'ui', 'i18n.json'), encoding='utf-8'))
+LANGS = {0x0C: 'fr', 0x09: 'en', 0x0A: 'es', 0x07: 'de', 0x10: 'it', 0x16: 'pt'}   # langue principale Windows -> code
+settings = {}
+
+
+def system_lang():
+    return LANGS.get(ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF, 'en')
+
+
+def lang():
+    return settings.get('lang') or system_lang()
+
+
+def T(key, **kw):
+    s = I18N.get(lang(), {}).get(key) or I18N['en'].get(key, key)
+    return s.format(**kw) if kw else s
+
+
+def tr(s):
+    """Nom ou liaison venant de devices.py : '@clé' = à traduire."""
+    return T(s[1:]) if isinstance(s, str) and s.startswith('@') else s
+
+
+def prefs():
+    return dict(PREFS, **settings.get('prefs', {}))
 
 
 # ---------------------------------------------------------------- appareils
 DEMO = [  # --demo : un faux appareil de chaque type, pour voir tous les modèles
-    D.dev('ps5:0', 'ps5', 'Manette DualSense', 'USB', 100, True, 7),
-    D.dev('ps4:0', 'ps4', 'Manette DualShock 4', 'Bluetooth', 64, False, 6),
-    D.dev('xbox:0', 'xbox', 'Manette Xbox', 'Sans fil', 25, False, 30),
-    D.dev('hyperx', 'headset', 'HyperX Cloud III S', '2,4 GHz', 30, False, 120),
-    D.dev('logi:mx', 'mouse', 'MX Master 3S', 'Sans fil', 80, True),
+    D.dev('ps5:demo', 'ps5', '@dualsense', 'USB', 100, True, 7, mac='a0ab51000001'),
+    D.dev('ps4:demo', 'ps4', '@ds4', 'Bluetooth', 64, False, 6, mac='a0ab51000002'),
+    D.dev('xbox:0', 'xbox', '@xbox', '@wireless', 25, False, 30),
+    D.dev('hyperx', 'headset', 'HyperX Cloud III S', '@24ghz', 30, False, 120),
+    D.dev('hc:1038:2202', 'headset', 'Arctis Nova 7', '@wireless', None, False, hc='1038:2202',
+          caps=['sidetone', 'lights', 'inactive time', 'equalizer preset'], presets=['Default', 'Bass Boost', 'Smiley']),
+    D.dev('logi:mx', 'mouse', 'MX Master 3S', '@wireless', 80, True),
     D.dev('bt:kb', 'keyboard', 'Clavier K380', 'Bluetooth', 15, False),
     D.dev('bt:buds', 'earbuds', 'Galaxy Buds2', 'Bluetooth', 55, False),
 ]
-seen = {}   # appareils vus depuis le lancement : restent affichés (grisés) une fois déconnectés
+seen = {}    # appareils vus depuis le lancement : restent affichés (grisés) une fois déconnectés
+track = {}   # clé -> (t0, pct0, en charge, dernier pct) : base du calcul d'autonomie
+
+
+def eta(k, pct, chg, hours=None, now=None):
+    """(heures restantes, heures avant la pleine charge) d'après la vitesse observée.
+    Avant d'avoir vu 3 % de variation : vitesse apprise la dernière fois, sinon l'autonomie constructeur."""
+    now = now or time.time()
+    t0, p0, c0, last = track.get(k, (now, pct, chg, pct))
+    if c0 != chg or (pct < p0 if chg else pct > p0):   # sens changé (branché / débranché) : on repart de zéro
+        t0, p0 = now, pct
+    track[k] = (t0, p0, chg, pct)
+    dp, dt = abs(pct - p0), (now - t0) / 3600
+    rate = dp / dt if dp >= 3 and dt > 0 else None      # % par heure
+    if chg:
+        return None, ((100 - pct) / rate if rate and pct < 100 else None)
+    if rate and pct != last:
+        settings['rates'][k] = round(rate, 2)
+        save_settings()
+    r = rate or settings['rates'].get(k) or (100 / hours if hours else None)
+    return (pct / r if r else None), None
+
+
+def light_of(d):
+    """Couleur de la barre lumineuse d'une manette PlayStation : réglée par l'utilisateur ou selon la batterie."""
+    if d['type'] not in ('ps5', 'ps4'):
+        return None
+    p = prefs()
+    if p['light_battery'] and d['pct'] is not None:
+        return '#00d040' if d['pct'] > 50 else '#ff7a00' if d['pct'] > p['low'] else '#ff0000'
+    return settings['lights'].get(d['k'], {}).get('color')
 
 
 def devices():
     found = DEMO if IS_DEMO else D.scan()
     for d in found:
+        old = d.get('legacy')                        # couleur enregistrée avec l'ancienne clé (ps5:0) : on la reprend
+        if old in settings['colors'] and d['k'] not in settings['colors']:
+            settings['colors'][d['k']] = settings['colors'].pop(old)
         seen[d['k']] = d
-    now = {d['k'] for d in found}
-    return [dict(d, on=d['on'] and d['k'] in now, color=settings['colors'].get(d['k'])) for d in seen.values()]
+    now, p, out = {d['k'] for d in found}, prefs(), []
+    for d in seen.values():
+        on = d['on'] and d['k'] in now
+        if d['k'] in settings['hidden'] or (not on and not p['show_off']):
+            continue
+        left, full_in = eta(d['k'], d['pct'], d['chg'], d.get('hours')) if on and d['pct'] is not None else (None, None)
+        x = dict(d, on=on, name=settings['names'].get(d['k']) or tr(d['name']), orig=tr(d['name']), link=tr(d['link']),
+                 color=settings['colors'].get(d['k']), cfg=settings['lights'].get(d['k'], {}), left=left, full_in=full_in, pad=d['k'] in D.PADS or IS_DEMO and d['type'] in ('ps5', 'ps4'))
+        x['light'] = light_of(x)
+        out.append(x)
+    return out
 
 
-def make_icon(devs):
-    """Batterie la plus faible des appareils connectés : blanc, vert si un appareil charge, rouge + point sous 20 %."""
-    levels = [d['pct'] for d in devs if d['on']]
-    low = any(d['on'] and d['pct'] <= 20 and not d.get('chg') for d in devs)
-    chg = any(d['on'] and d.get('chg') for d in devs)
-    img = Image.new('RGBA', (64, 64), (0, 0, 0, 0))
-    dr = ImageDraw.Draw(img)
-    dr.rounded_rectangle((3, 18, 53, 46), 7, outline='white', width=4)
-    dr.rounded_rectangle((55, 27, 61, 37), 2, fill='white')
-    if levels:
-        dr.rounded_rectangle((10, 25, 10 + max(3, round(36 * min(levels) / 100)), 39), 3, fill=LOW if low else GREEN if chg else WHITE)
-    if low:
-        dr.ellipse((46, 2, 62, 18), fill=LOW)
-    if chg:   # éclair : au moins un appareil en charge
-        dr.polygon([(33, 10), (18, 34), (28, 34), (24, 54), (40, 28), (30, 28), (36, 10)], fill='white', outline=(20, 20, 24), width=2)
+def make_icon(devs, low=20):
+    """Logo Onyx ; point rouge quand un appareil connecté passe sous le seuil (low=None : jamais de point)."""
+    img = LOGO.copy()
+    if low is not None and any(d['on'] and d['pct'] is not None and d['pct'] <= low and not d.get('chg') for d in devs):
+        ImageDraw.Draw(img).ellipse((40, 0, 63, 23), fill=LOW, outline=(20, 20, 24), width=3)
     return img
+
+
+def tooltip(devs):
+    lines = ['Onyx'] + [f"{d['name']} {d['pct']} %" for d in devs if d['on'] and d['pct'] is not None]
+    return '\n'.join(lines)[:127]
+
+
+LOGO = Image.open(os.path.join(HERE, 'icon.ico')).convert('RGBA').resize((64, 64), Image.LANCZOS)
+
+
+# ---------------------------------------------------------------- manettes : lumière, LEDs, vibrations
+sent = {}   # clé -> dernier réglage envoyé : on n'écrit à la manette que si ça change (ou à sa reconnexion)
+
+
+def apply_lights(devs):
+    for d in devs:
+        if not d['on'] or not d['pad']:
+            sent.pop(d['k'], None)                   # déconnectée : on renverra tout à la reconnexion
+            continue
+        cfg = settings['lights'].get(d['k'], {})
+        want = (d['light'], cfg.get('player'), cfg.get('mic'))
+        if sent.get(d['k']) == want:
+            continue
+        kw = {}
+        if d['light']:
+            kw['light'] = tuple(bytes.fromhex(d['light'][1:]))
+        if cfg.get('player') is not None:
+            kw['player'] = int(cfg['player'])
+        if cfg.get('mic') is not None:
+            kw['mic'] = bool(cfg['mic'])
+        if not kw or IS_DEMO or D.pad_send(d['k'], **kw):   # rien de réglé : on laisse la manette telle quelle
+            sent[d['k']] = want
 
 
 # ---------------------------------------------------------------- installation
 RUN_KEY, APP_KEY, APP = r'Software\Microsoft\Windows\CurrentVersion\Run', r'Software\Onyx', 'Onyx'
 SETTINGS = os.path.join(os.environ.get('APPDATA', HERE), 'Onyx', 'settings.json')
 WEBVIEW2 = '{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+DEFAULTS = lambda: dict(colors={}, names={}, hidden={}, lights={}, rates={}, prefs={}, lang=None)
 
 
 def launch_cmd():
@@ -79,6 +179,8 @@ def autostart_on(_=None):
 
 
 def set_autostart(on):
+    if IS_DEMO:
+        return
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
         if on:
             winreg.SetValueEx(k, APP, 0, winreg.REG_SZ, launch_cmd())
@@ -105,18 +207,44 @@ def first_run_setup():
             pass
     if autostart_on():
         set_autostart(True)                          # rafraîchit le chemin si le .exe a été déplacé
+    try:
+        os.remove(sys.executable + '.old')           # reste de la dernière mise à jour
+    except OSError:
+        pass
+
+
+def promote_icon():
+    """Windows 11 range les nouvelles icônes sous ^ : on montre la nôtre, une seule fois (premier lancement)."""
+    if not getattr(sys, 'frozen', False):
+        return
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Control Panel\NotifyIconSettings') as root:
+            for i in range(winreg.QueryInfoKey(root)[0]):
+                with winreg.OpenKey(root, winreg.EnumKey(root, i), 0, winreg.KEY_READ | winreg.KEY_SET_VALUE) as k:
+                    try:
+                        path = winreg.QueryValueEx(k, 'ExecutablePath')[0]
+                    except OSError:
+                        continue
+                    if os.path.basename(path).lower() == os.path.basename(sys.executable).lower():
+                        winreg.SetValueEx(k, 'IsPromoted', 0, winreg.REG_DWORD, 1)
+    except OSError:
+        pass
 
 
 def load_settings():
+    s = DEFAULTS()
     try:
         with open(SETTINGS, encoding='utf-8') as f:
-            return dict({'colors': {}}, **json.load(f))
+            s.update(json.load(f))
     except (OSError, ValueError):
-        return {'colors': {}}
+        pass
+    if isinstance(s['hidden'], list):
+        s['hidden'] = dict.fromkeys(s['hidden'], '')
+    return s
 
 
 def save_settings():
-    if IS_DEMO:
+    if IS_DEMO or not settings or settings.get('_gone'):
         return
     os.makedirs(os.path.dirname(SETTINGS), exist_ok=True)
     with open(SETTINGS + '.tmp', 'w', encoding='utf-8') as f:
@@ -125,22 +253,149 @@ def save_settings():
 
 
 def ensure_webview2():
-    """Le panneau s'affiche avec Microsoft WebView2 (déjà présent sur Windows 11) ; sinon on l'installe."""
+    """Le panneau s'affiche avec Microsoft WebView2 (déjà présent sur Windows 11) ; sinon on l'installe. False si impossible."""
     for root, path in ((winreg.HKEY_LOCAL_MACHINE, rf'SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{WEBVIEW2}'),
                        (winreg.HKEY_CURRENT_USER, rf'Software\Microsoft\EdgeUpdate\Clients\{WEBVIEW2}')):
         try:
             with winreg.OpenKey(root, path) as k:
                 if winreg.QueryValueEx(k, 'pv')[0] not in ('', '0.0.0.0'):
-                    return
+                    return True
         except OSError:
             pass
-    u32.MessageBoxW(None, "Installation du composant d'affichage Microsoft WebView2 (une seule fois)…", APP, 0x40)
+    u32.MessageBoxW(None, T('n_webview'), APP, 0x40)
     setup = os.path.join(tempfile.gettempdir(), 'MicrosoftEdgeWebview2Setup.exe')
-    urllib.request.urlretrieve('https://go.microsoft.com/fwlink/p/?LinkId=2124703', setup)   # installeur officiel Microsoft
-    subprocess.run([setup, '/silent', '/install'], check=False)
+    try:
+        urllib.request.urlretrieve('https://go.microsoft.com/fwlink/p/?LinkId=2124703', setup)   # installeur officiel Microsoft
+        return subprocess.run([setup, '/silent', '/install'], check=False).returncode == 0
+    except OSError:                                  # pas d'internet
+        u32.MessageBoxW(None, T('n_webview_fail'), APP, 0x10)
+        return False
+
+
+def uninstall():
+    if u32.MessageBoxW(None, T('q_uninstall'), APP, 0x4 | 0x20 | 0x40000) != 6:   # Oui / Non, au premier plan
+        return
+    if not IS_DEMO:
+        set_autostart(False)
+        try:
+            winreg.DeleteKey(winreg.HKEY_CURRENT_USER, APP_KEY)
+        except OSError:
+            pass
+        settings['_gone'] = True                     # plus aucune écriture
+        shutil.rmtree(os.path.dirname(SETTINGS), ignore_errors=True)
+    u32.MessageBoxW(None, T('n_uninstalled'), APP, 0x40 | 0x40000)
+    quit_app()
+
+
+# ---------------------------------------------------------------- rapport de diagnostic
+def report(devs):
+    lines = [f'Onyx {VERSION} · Windows {platform.version()} · {lang()}', '', '[devices]']
+    lines += [f"{d['k']} | {d['type']} | {d['orig']} | {d['link']} | {d['pct']} % | chg={d['chg']} on={d['on']}" for d in devs]
+    try:
+        lines += ['', '[hid]'] + D.hid_summary()
+    except Exception as e:
+        lines += ['', f'[hid] {e!r}']
+    lines += ['', '[errors]'] + (D.LOG[-10:] or ['-'])
+    return '\n'.join(lines)
+
+
+def copy_text(text):
+    k32 = ctypes.windll.kernel32
+    k32.GlobalAlloc.restype = k32.GlobalLock.restype = ctypes.c_void_p
+    k32.GlobalLock.argtypes = k32.GlobalUnlock.argtypes = [ctypes.c_void_p]
+    u32.SetClipboardData.argtypes = [wintypes.UINT, ctypes.c_void_p]
+    data = (text + '\0').encode('utf-16-le')
+    mem = k32.GlobalAlloc(0x2, len(data))            # GMEM_MOVEABLE : le presse-papiers en devient propriétaire
+    ctypes.memmove(k32.GlobalLock(mem), data, len(data))
+    k32.GlobalUnlock(mem)
+    if u32.OpenClipboard(None):
+        u32.EmptyClipboard()
+        u32.SetClipboardData(13, mem)                # CF_UNICODETEXT
+        u32.CloseClipboard()
+
+
+def copy_report():
+    copy_text(report(panel._devs or []))
+    icon.notify(T('n_report'), APP)
+
+
+# ---------------------------------------------------------------- mises à jour (dernière release GitHub)
+update = {}
+
+
+def newer(a, b):
+    try:
+        return tuple(map(int, a.split('.'))) > tuple(map(int, b.split('.')))
+    except ValueError:
+        return False
+
+
+def pick_release(rels, version):
+    """Release la plus récente, plus récente que version (pré-versions comprises, brouillons exclus)."""
+    best = None
+    for x in rels:
+        tag = (x.get('tag_name') or '').lstrip('v')
+        if not x.get('draft') and newer(tag, (best or {}).get('tag_name', version).lstrip('v')):
+            best = x
+    return best
+
+
+def check_update():
+    try:
+        req = urllib.request.Request(f'https://api.github.com/repos/{REPO}/releases?per_page=10', headers={'User-Agent': APP})
+        with urllib.request.urlopen(req, timeout=15) as r:
+            rels = json.load(r)                      # pas /latest : il ignore les pré-versions
+    except (OSError, ValueError):
+        return
+    rel = pick_release(rels, VERSION)
+    if not rel:
+        return
+    v = rel['tag_name'].lstrip('v')
+    url = next((a['browser_download_url'] for a in rel.get('assets', []) if a.get('name', '').lower() == 'onyx.exe'), None)
+    update.update(v=v, url=url, page=rel.get('html_url') or f'https://github.com/{REPO}/releases/latest')
+    icon.update_menu()
+    panel.push_state()
+    icon.notify(T('n_update', v=v), APP)
+
+
+def install_update():
+    """Télécharge le nouvel Onyx.exe, prend la place de l'ancien (renommé .old, supprimé au prochain lancement) et redémarre."""
+    if not update:
+        return False
+    if not getattr(sys, 'frozen', False) or not update.get('url'):
+        os.startfile(update['page'])                 # lancé depuis les sources : on ouvre la page de la release
+        return True
+    exe = sys.executable
+    try:
+        urllib.request.urlretrieve(update['url'], exe + '.new')
+        with open(exe + '.new', 'rb') as f:
+            if f.read(2) != b'MZ' or os.path.getsize(exe + '.new') < 1_000_000:
+                raise OSError('not an exe')
+        if os.path.exists(exe + '.old'):
+            os.remove(exe + '.old')
+        os.replace(exe, exe + '.old')                # Windows laisse renommer un .exe en cours d'exécution
+        os.replace(exe + '.new', exe)
+    except OSError:
+        D.LOG.append(f'update failed: {sys.exc_info()[1]!r}')
+        icon.notify(T('n_update_fail'), APP)
+        return False
+    ctypes.windll.kernel32.CloseHandle(MUTEX)       # le nouveau ne doit pas se croire déjà lancé
+    subprocess.Popen([exe, '--startup'])
+    quit_app()
+    return True
 
 
 # ---------------------------------------------------------------- panneau
+class MONITORINFO(ctypes.Structure):
+    _fields_ = [('cbSize', wintypes.DWORD), ('rcMonitor', wintypes.RECT), ('rcWork', wintypes.RECT), ('dwFlags', wintypes.DWORD)]
+
+
+def ui_state():
+    return dict(t=dict(I18N['en'], **I18N.get(lang(), {})), lang=lang(), langs={c: v['_name'] for c, v in I18N.items()},
+                prefs=prefs(), autostart=autostart_on(), hidden=[{'k': k, 'name': n} for k, n in settings['hidden'].items()],
+                version=VERSION, update=update.get('v'))
+
+
 class Panel:
     """Fenêtre web cachée en permanence, affichée au clic sur l'icône.
     Méthodes publiques = API appelée par ui/panel.html."""
@@ -154,10 +409,12 @@ class Panel:
         self._ready = False
         self._opened_once = False
         self._welcome = WELCOME
+        self._mon = None
 
     # --- appelé par le JS
     def ready(self):
         self._ready = True
+        self.push_state()
         if self._devs:
             self.push(self._devs)
         if self._welcome:
@@ -172,14 +429,86 @@ class Panel:
         if not IS_DEMO:
             set_autostart(bool(autostart))
             winreg.CreateKey(winreg.HKEY_CURRENT_USER, APP_KEY).Close()
+            promote_icon()
         self._welcome = False
         self.hide()
         window.evaluate_js('setWelcome(false)')
-        icon.notify("Onyx est en bas à droite. S'il n'apparaît pas, clique sur ^ et fais-le glisser dans la barre.", 'Onyx')
+        icon.notify(T('n_tray'), APP)
 
     def set_color(self, k, color):
         settings['colors'][k] = color
         save_settings()
+
+    def set_pref(self, name, value):
+        if name == 'autostart':
+            set_autostart(bool(value))
+        elif name in PREFS:
+            settings['prefs'][name] = type(PREFS[name])(value)
+            save_settings()
+        self.push_state()
+        refresh.set()
+
+    def set_lang(self, code):
+        if code in I18N:
+            settings['lang'] = code
+            save_settings()
+            icon.update_menu()
+            self.push_state()
+            refresh.set()
+
+    def rename(self, k, name):
+        name = (name or '').strip()[:40]
+        if name:
+            settings['names'][k] = name
+        else:
+            settings['names'].pop(k, None)           # vide : retour au nom d'origine
+        save_settings()
+        refresh.set()
+
+    def hide_device(self, k, name):
+        settings['hidden'][k] = name
+        save_settings()
+        self.push_state()
+        refresh.set()
+
+    def unhide(self, k):
+        settings['hidden'].pop(k, None)
+        save_settings()
+        self.push_state()
+        refresh.set()
+
+    def forget(self, k):
+        seen.pop(k, None)
+        for s in ('colors', 'names', 'lights', 'rates'):
+            settings[s].pop(k, None)
+        save_settings()
+        refresh.set()
+
+    def pad(self, k, what, value):
+        """Lumière (#rrggbb ou None), LEDs joueur (0-4), LED micro : retenus et renvoyés à chaque reconnexion."""
+        if what in ('color', 'player', 'mic'):
+            settings['lights'].setdefault(k, {})[what] = value
+            save_settings()
+            refresh.set()                            # envoyé par la boucle, qui est seule à parler aux manettes
+
+    def vibrate(self, k):
+        return IS_DEMO or D.pad_vibrate(k)
+
+    def power_off(self, k):
+        return IS_DEMO or D.bt_disconnect((seen.get(k) or {}).get('mac'))
+
+    def headset(self, k, what, value):
+        d = seen.get(k) or {}
+        return IS_DEMO or bool(d.get('hc')) and D.hc_set(d['hc'], what, value)
+
+    def report(self):
+        copy_report()
+
+    def uninstall(self):
+        uninstall()
+
+    def install_update(self):
+        return install_update()
 
     def fit(self, _w, h):
         self._height = int(h)
@@ -208,17 +537,37 @@ class Panel:
         corner = ctypes.c_int(2)                                          # DWMWCP_ROUND : coins arrondis Windows 11
         ctypes.windll.dwmapi.DwmSetWindowAttribute(self._hwnd, 33, ctypes.byref(corner), 4)
 
+    def push_state(self):
+        if not self._ready:
+            return
+        window.evaluate_js(f'setState({json.dumps(ui_state())})')
+
     def push(self, devs):
         self._devs = devs
         if self._ready:
             window.evaluate_js(f'setDevices({json.dumps(devs)})')
 
+    def open_page(self, page):
+        if self._ready and not self._welcome:
+            window.evaluate_js(f'openPage({json.dumps(page)})')
+            self._pinned = True
+            self.show()
+
     def _place(self):
-        wa = wintypes.RECT()
-        u32.SystemParametersInfoW(0x30, 0, ctypes.byref(wa), 0)          # SPI_GETWORKAREA : écran sans la barre des tâches
-        scale = u32.GetDpiForWindow(self._hwnd) / 96
+        """Coin de l'écran où se trouve la barre des tâches (en bas à droite, en haut, à gauche, sur un 2e écran…)."""
+        mi = MONITORINFO(ctypes.sizeof(MONITORINFO))
+        u32.GetMonitorInfoW(ctypes.c_void_p(self._mon), ctypes.byref(mi))
+        wa, ma = mi.rcWork, mi.rcMonitor
+        dpi = wintypes.UINT()
+        if ctypes.windll.shcore.GetDpiForMonitor(ctypes.c_void_p(self._mon), 0, ctypes.byref(dpi), ctypes.byref(wintypes.UINT())):
+            dpi.value = u32.GetDpiForWindow(self._hwnd)
+        scale = dpi.value / 96
         w, h, m = round(WIDTH * scale), self._height, round(12 * scale)
-        x, y = ((wa.left + wa.right - w) // 2, (wa.top + wa.bottom - h) // 2) if self._welcome else (wa.right - w - m, wa.bottom - h - m)
+        if self._welcome:
+            x, y = (wa.left + wa.right - w) // 2, (wa.top + wa.bottom - h) // 2
+        else:
+            x = wa.left + m if wa.left > ma.left else wa.right - w - m   # barre à gauche : panneau à gauche
+            y = wa.top + m if wa.top > ma.top else wa.bottom - h - m     # barre en haut : panneau en haut
         # HWND_TOPMOST, SWP_NOACTIVATE | SWP_SHOWWINDOW
         u32.SetWindowPos(self._hwnd, wintypes.HWND(-1), x, y, w, h, 0x10 | 0x40)
 
@@ -227,6 +576,10 @@ class Panel:
             return
         first = not self._visible
         self._visible = True
+        if first:   # écran du curseur au moment du clic : celui de la barre des tâches où est l'icône
+            pt = wintypes.POINT()
+            u32.GetCursorPos(ctypes.byref(pt))
+            self._mon = u32.MonitorFromPoint(pt, 2)   # MONITOR_DEFAULTTONEAREST
         window.show()                                                     # via pywebview, sinon la vue web reste vide
         self._place()
         u32.SetForegroundWindow(self._hwnd)                               # focus : un clic ailleurs le referme
@@ -265,40 +618,64 @@ class TrayIcon(pystray.Icon):
 refresh = threading.Event()
 
 
-def alerts(devs, flags, first=False):
-    """Messages à notifier. flags retient ce qui a déjà été signalé par appareil (une fois par charge/décharge)."""
-    out = []
+def alerts(devs, flags, p, first=False, now=None):
+    """Messages à notifier. flags retient par appareil ce qui a déjà été signalé (une fois par charge/décharge)
+    et quand il a été vu connecté (connexion = absent depuis plus d'une minute)."""
+    now, out = now or time.time(), []
     for d in devs:
-        f = flags.setdefault(d['k'], set())
+        st = flags.setdefault(d['k'], {'f': set(), 't': 0})
+        f, pct = st['f'], d['pct']
         if not d['on']:
             continue
+        if now - st['t'] > 60 and p['notify_connect']:
+            out.append(T('n_connect', name=d['name'], pct=pct) if pct is not None else T('n_connect_unknown', name=d['name']))
+        st['t'] = now
+        if pct is None:
+            continue
         if d['chg']:
-            f -= {10, 20}
-            if d['pct'] >= 100 and 'full' not in f:
+            f -= {'low', 'crit'}
+            if pct >= 100 and 'full' not in f:
                 f.add('full')
-                out.append(f"{d['name']} : charge terminée (100 %).")
+                if p['notify_full']:
+                    out.append(T('n_full', name=d['name']))
         else:
             f.discard('full')
-            if d['pct'] <= 10 and 10 not in f:
-                f |= {10, 20}
-                out.append(f"{d['name']} : plus que {d['pct']} %, pense à le recharger.")
-            elif d['pct'] <= 20 and 20 not in f:
-                f.add(20)
-                out.append(f"{d['name']} : batterie faible ({d['pct']} %).")
+            if pct <= p['critical'] and 'crit' not in f:
+                f |= {'low', 'crit'}
+                if p['notify_critical']:
+                    out.append(T('n_critical', name=d['name'], pct=pct))
+            elif pct <= p['low'] and 'low' not in f:
+                f.add('low')
+                if p['notify_low']:
+                    out.append(T('n_low', name=d['name'], pct=pct))
     return [] if first else out   # au lancement : on note l'état sans notifier
+
+
+def busy():
+    """Jeu ou vidéo en plein écran, présentation : Windows lui-même retient ses notifications."""
+    st = ctypes.c_int()
+    return ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(st)) == 0 and st.value in (2, 3, 4)
 
 
 def poll_loop():
     threading.Thread(target=icon.run, daemon=True).start()
-    flags, first = {}, True
+    if prefs()['auto_update'] and not IS_DEMO:
+        threading.Thread(target=check_update, daemon=True).start()
+    flags, first, pending = {}, True, []
     while True:
         devs = devices()
-        icon.icon = make_icon(devs)
+        p = prefs()
+        apply_lights(devs)
+        icon.icon = make_icon(devs, p['low'] if p['red_dot'] else None)
+        icon.title = tooltip(devs)
         panel.push(devs)
-        msgs = alerts(devs, flags, first)
+        msgs = alerts(devs, flags, p, first)
         first = False
-        if msgs:
-            icon.notify('\n'.join(msgs), 'Onyx')
+        if msgs and p['game_mode'] and busy():
+            pending += msgs                          # résumé à la sortie du jeu
+        elif msgs or pending and not busy():
+            icon.notify('\n'.join(([T('n_game')] + pending if pending else []) + msgs)[:255], APP)
+            pending = []
         refresh.wait(POLL_OPEN_S if panel._visible else POLL_S)
         refresh.clear()
 
@@ -308,22 +685,36 @@ def quit_app():
     window.destroy()
 
 
+def build_menu():
+    item = pystray.MenuItem
+    langs = [item(v['_name'], (lambda c: lambda: panel.set_lang(c))(c), checked=(lambda c: lambda _: lang() == c)(c), radio=True)
+             for c, v in I18N.items()]
+    return pystray.Menu(
+        item(lambda _: T('m_update', v=update.get('v', '')), lambda: threading.Thread(target=install_update).start(),
+             visible=lambda _: bool(update)),
+        item(lambda _: T('m_prefs'), lambda: panel.open_page('prefs')),
+        item(lambda _: T('m_language'), pystray.Menu(*langs)),
+        item(lambda _: T('m_autostart'), lambda: (set_autostart(not autostart_on()), panel.push_state()), checked=autostart_on),
+        pystray.Menu.SEPARATOR,
+        item(lambda _: T('m_report'), copy_report),
+        item(lambda _: T('m_uninstall'), lambda: threading.Thread(target=uninstall).start()),
+        item(lambda _: T('m_quit'), quit_app))
+
+
 def main():
-    global panel, icon, window, settings
-    if not IS_DEMO:
-        ctypes.windll.kernel32.CreateMutexW(None, False, 'Local\\OnyxBattery')
-        if ctypes.windll.kernel32.GetLastError() == 183:   # ERROR_ALREADY_EXISTS : Onyx tourne déjà
-            u32.MessageBoxW(None, "Onyx est déjà lancé : clique sur son icône en bas à droite (ou dans ^).", APP, 0x40)
-            return
+    global panel, icon, window, settings, MUTEX
     settings = load_settings()
+    if not IS_DEMO:
+        MUTEX = ctypes.windll.kernel32.CreateMutexW(None, False, 'Local\\OnyxBattery')
+        if ctypes.windll.kernel32.GetLastError() == 183:   # ERROR_ALREADY_EXISTS : Onyx tourne déjà
+            u32.MessageBoxW(None, T('n_running'), APP, 0x40)
+            return
     panel = Panel()
-    ensure_webview2()
+    if not ensure_webview2():
+        return
     if not IS_DEMO:
         first_run_setup()
-    menu = pystray.Menu(
-        pystray.MenuItem('Lancer au démarrage de Windows', lambda: set_autostart(not autostart_on()), checked=autostart_on),
-        pystray.MenuItem('Quitter', quit_app))
-    icon = TrayIcon('onyx', make_icon([]), 'Onyx', menu)
+    icon = TrayIcon('onyx', make_icon([]), 'Onyx', build_menu())
     window = webview.create_window('Onyx', os.path.join(HERE, 'ui', 'panel.html'), js_api=panel, width=WIDTH, height=330,
                                    frameless=True, hidden=True, on_top=True, resizable=False,
                                    background_color='#1F1F22')
@@ -332,31 +723,65 @@ def main():
 
 
 def self_test():
+    global settings
     D.self_test()
-    devs = [dict(on=True, pct=15), dict(on=False, pct=0)]
-    img = make_icon(devs)
-    assert img.size == (64, 64) and img.getpixel((54, 10))[:3] == LOW   # point rouge sous 20 %
-    assert make_icon([]).getpixel((54, 10))[3] == 0                     # rien de connecté : pas de point
-    assert make_icon([dict(on=True, pct=50, chg=True)]).getpixel((26, 30))[:3] == (255, 255, 255)   # éclair en charge
-    assert make_icon([dict(on=True, pct=50, chg=False)]).getpixel((34, 12))[3] == 0                 # pas d'éclair sinon
+    settings = dict(DEFAULTS(), _gone=True)          # _gone : le test n'écrit jamais le vrai fichier de réglages
+    settings['lang'] = 'fr'
+    for code, s in I18N.items():                       # même jeu de clés dans toutes les langues
+        assert set(s) == set(I18N['fr']), code
+    assert tr('@dualsense') == 'Manette DualSense' and tr('USB') == 'USB' and T('n_low', name='X', pct=5) == 'X : batterie faible (5 %).'
+    settings['lang'] = 'de'
+    assert tr('@wireless') == 'Kabellos'
+    settings['lang'] = 'fr'
+    assert system_lang() in I18N
+    low = lambda devs: make_icon(devs).getpixel((52, 11))[:3] == LOW
+    assert make_icon([]).size == (64, 64) and not low([])
+    assert low([dict(on=True, pct=15)]) and not low([dict(on=True, pct=15, chg=True)]) and not low([dict(on=False, pct=0)])
+    assert not low([dict(on=True, pct=None)]) and make_icon([dict(on=True, pct=15)], None).getpixel((52, 11))[:3] != LOW
+    assert tooltip([dict(on=True, pct=50, name='Pad'), dict(on=False, pct=0, name='X')]) == 'Onyx\nPad 50 %'
     assert launch_cmd().endswith('--startup')
+    # autonomie : 10 % en 1 h -> 10 %/h ; à 70 % il reste 7 h ; vitesse retenue pour la prochaine fois
+    t = 1000.0
+    assert eta('a', 80, False, hours=8, now=t) == (8 * .8, None)          # au début : autonomie constructeur
+    assert eta('a', 70, False, now=t + 3600) == (7, None) and settings['rates']['a'] == 10
+    track.clear()
+    assert eta('a', 50, False, now=t) == (5, None)                       # vitesse apprise
+    assert eta('b', 40, True, now=t) == (None, None)
+    assert eta('b', 60, True, now=t + 1800) == (None, 1)                 # +20 % en 30 min -> 40 % en 1 h
+    assert eta('b', 58, False, now=t + 1900)[1] is None                  # débranché : on repart
+    # lumière selon la batterie
+    settings['prefs']['light_battery'] = True
+    assert light_of(dict(type='ps5', k='p', pct=80)) == '#00d040' and light_of(dict(type='ps5', k='p', pct=15)) == '#ff0000'
+    assert light_of(dict(type='mouse', k='m', pct=15)) is None
+    settings['prefs']['light_battery'] = False
+    settings['lights']['p'] = {'color': '#123456'}
+    assert light_of(dict(type='ps4', k='p', pct=80)) == '#123456'
+    rels = [dict(tag_name='v0.3.0', draft=True), dict(tag_name='v0.2.1'), dict(tag_name='v0.1.0'), dict(tag_name='v0.2.5', prerelease=True)]
+    assert pick_release(rels, '0.2.0')['tag_name'] == 'v0.2.5' and pick_release(rels, '0.2.5') is None
+    assert newer('0.10.0', '0.9.1') and not newer('0.2.0', '0.2.0') and not newer('beta', '0.1.0')
+    # notifications
     pad = lambda pct, chg=False, on=True: [dict(k='pad', name='Manette', on=on, pct=pct, chg=chg)]
-    fl = {}
-    assert alerts(pad(15), fl, first=True) == []                 # état initial : pas de notif
-    assert alerts(pad(15), fl) == []                             # déjà noté
-    assert alerts(pad(9), fl) == ['Manette : plus que 9 %, pense à le recharger.']
-    assert alerts(pad(8), fl) == []                              # une seule fois
-    assert alerts(pad(40, chg=True), fl) == []                   # recharge : on réarme
-    assert alerts(pad(100, chg=True), fl) == ['Manette : charge terminée (100 %).']
-    assert alerts(pad(100, chg=True), fl) == []
-    assert alerts(pad(19), fl) == ['Manette : batterie faible (19 %).']
-    assert alerts(pad(0, on=False), fl) == []                    # déconnecté : rien
+    p, fl, t = prefs(), {}, 1000
+    assert alerts(pad(15), fl, p, first=True, now=t) == []                       # état initial : pas de notif
+    assert alerts(pad(15), fl, p, now=t + 5) == []                               # déjà noté
+    assert alerts(pad(9), fl, p, now=t + 10) == ['Manette : plus que 9 %, pense à le recharger.']
+    assert alerts(pad(8), fl, p, now=t + 15) == []                               # une seule fois
+    assert alerts(pad(40, chg=True), fl, p, now=t + 20) == []                    # recharge : on réarme
+    assert alerts(pad(100, chg=True), fl, p, now=t + 25) == ['Manette : charge terminée (100 %).']
+    assert alerts(pad(100, chg=True), fl, p, now=t + 30) == []
+    assert alerts(pad(19), fl, p, now=t + 35) == ['Manette : batterie faible (19 %).']
+    assert alerts(pad(0, on=False), fl, p, now=t + 40) == []                     # déconnecté : rien
+    assert alerts(pad(64), fl, p, now=t + 200) == ['Connecté : Manette · 64 %']   # revenu après plus d'une minute
+    assert alerts(pad(5), dict(fl), dict(p, notify_critical=False), now=t + 205) == []   # notification désactivée
+    assert alerts([dict(k='h', name='Casque', on=True, pct=None, chg=False)], fl, p, now=t) == ['Connecté : Casque']
+    assert 'Onyx' in report([dict(k='a', type='ps5', orig='Pad', link='USB', pct=5, chg=False, on=True)])
     print('ok')
 
 
 IS_DEMO = '--demo' in sys.argv
 OPEN_ON_START = '--startup' not in sys.argv
 WELCOME = '--welcome' in sys.argv or (OPEN_ON_START and not IS_DEMO and not installed())
+MUTEX = None
 
 if __name__ == '__main__':
     self_test() if '--test' in sys.argv else main()

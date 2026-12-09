@@ -5,7 +5,7 @@ a = Analysis(
     ['battery_tray.py'],
     pathex=[],
     binaries=[],
-    datas=[('ui', 'ui')],
+    datas=[('ui', 'ui'), ('bin', 'bin'), ('icon.ico', '.')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},
@@ -26,7 +26,7 @@ exe = EXE(
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
-    upx=True,
+    upx=False,                      # UPX déclenche des faux positifs antivirus
     upx_exclude=[],
     runtime_tmpdir=None,
     console=False,
