@@ -473,12 +473,23 @@ _fields = {}   # chemin HID -> champs batterie (lu une fois par appareil branch�
 _generic_at = [None]   # appareil que read_generic est en train de lire
 
 
+def generic_ok(d, claimed=()):
+    """La lecture standard ne doit pas ouvrir un appareil qu'un lecteur dédié interroge : certains dongles (Razer BlackShark)
+    ne répondent jamais à une requête standard, et Windows fait alors attendre le lecteur dédié derrière elle."""
+    if d['vendor_id'] in (SONY, NINTENDO, CORSAIR, STEELSERIES, LOGI, RAZER, 0x03F0, 0x0951, 0x045E):   # + HyperX, Microsoft
+        return False
+    if d['usage_page'] >= 0xFF00:                    # canal propriétaire : jamais de batterie standard
+        return False
+    return (d['vendor_id'], d['product_id']) not in claimed   # appareil lu par vendors.py (sur un autre de ses canaux)
+
+
 def read_generic(known):
     """Batterie standard de tout appareil HID qu'aucune autre source ne lit."""
-    out, done = [], set(known)
-    for d in hid.enumerate():
+    out, done, devs = [], set(known), hid.enumerate()
+    claimed = {(x['vendor_id'], x['product_id']) for x in devs if any(f[2](x) for f in vendors.FAMILIES)}
+    for d in devs:
         vp = (d['vendor_id'], d['product_id'])
-        if vp in done or _fields.get(d['path']) == []:   # déjà lu ailleurs, ou sans champ batterie : on ne l'ouvre plus
+        if vp in done or _fields.get(d['path']) == [] or not generic_ok(d, claimed):   # déjà lu ailleurs, ou sans champ batterie
             continue
         _generic_at[0] = d['path']
         h = hid.device()
@@ -554,6 +565,7 @@ def read_steelseries():
 # Rétro-ingénierie : github.com/justik13/razer-blackshark-v2-hyperspeed-webhid, github.com/arkady-emelyanov/blackshark-battery
 BLACKSHARK = {0x056E: 0x00, 0x0565: 0x80, 0x0566: 0x80}   # câble (préféré : le dongle se tait quand le câble est branché), dongles
 _bs_seq = [0]
+BS_TRACE = []   # derniers échanges, pour le rapport de diagnostic
 
 
 def bs_frame(seq, cmd, domain):
@@ -584,11 +596,16 @@ def _bs_query(h, cmd, domain):
         if not h.read(64, 0):
             break
     h.write(bs_frame(seq, cmd, domain))
-    end = time.time() + .5
+    end, got = time.time() + .5, []
     while time.time() < end:
-        v = parse_bs(h.read(64, 100), seq, cmd)
+        r = h.read(64, 100)
+        if r:
+            got.append(bytes(r[:14]).hex())
+        v = parse_bs(r, seq, cmd)
         if v is not None:
+            BS_TRACE.append(f'{cmd:02x}/{domain:02x} -> {v}')
             return v
+    BS_TRACE.append(f'{cmd:02x}/{domain:02x} -> no answer; got {got[:3] or "nothing"}')
     return None                                      # casque éteint : pas de réponse
 
 
@@ -1042,6 +1059,19 @@ def scan():
     return out
 
 
+def status():
+    """Une ligne par lecteur : en cours depuis combien de temps, dernier résultat, abandonné…"""
+    now, out = time.time(), []
+    for key in SOURCES + [read_generic]:
+        t, res = _slow.get(key, (0, []))
+        job = _jobs.get(key)
+        st = 'disabled (stuck)' if key in _dead else f'running for {now - job.started:.0f} s' if job and job.is_alive() else 'idle'
+        out.append(f"{key.__name__}: {st}, " + (f"{len(res)} device(s) {now - t:.0f} s ago" if t else 'never finished'))
+    if _generic_at[0]:
+        out.append(f'read_generic last opened {_generic_at[0]!r}')
+    return out + [f'blackshark {x}' for x in BS_TRACE[-6:]]
+
+
 def hid_summary():
     """Liste lisible de tous les appareils HID, pour le rapport de diagnostic."""
     seen, lines = set(), []
@@ -1180,6 +1210,11 @@ def self_test():
     _dead.discard(hang)
     _jobs.pop(hang, None); _jobs.pop(ok_src, None); _slow.pop(hang, None); _slow.pop(ok_src, None)
     del LOG[:]
+    # la lecture standard laisse les appareils des lecteurs dédiés et les canaux propriétaires
+    e = lambda v, p, up: dict(vendor_id=v, product_id=p, usage_page=up, usage=1)
+    assert not generic_ok(e(RAZER, 0x0565, 0x000C)) and not generic_ok(e(0x1234, 1, 0xFF00)) and not generic_ok(e(0x258A, 0x2022, 0x0001), {(0x258A, 0x2022)})
+    assert generic_ok(e(0x1234, 1, 0x000C)) and generic_ok(e(0x00FF, 0xBACC, 0x000D))
+    assert isinstance(status(), list) and all(isinstance(x, str) for x in status())
     # Switch
     assert parse_switch([0x30, 0, 0x91]) == (100, True)    # 8 plein + en charge
     assert parse_switch([0x21, 0, 0x40]) == (40, False)

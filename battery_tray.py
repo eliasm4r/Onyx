@@ -342,6 +342,10 @@ def report(devs):
         lines += ['', '[hid]'] + D.hid_summary()
     except Exception as e:
         lines += ['', f'[hid] {e!r}']
+    try:
+        lines += ['', '[sources]'] + D.status()
+    except Exception as e:
+        lines += ['', f'[sources] {e!r}']
     lines += ['', '[errors]'] + (D.LOG[-10:] or ['-'])
     return '\n'.join(lines)
 
