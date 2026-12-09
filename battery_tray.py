@@ -1,12 +1,12 @@
 """Onyx : batteries des manettes, casques, souris… dans la barre des tâches. Clic sur l'icône = panneau 3D (ui/panel.html).
 Les appareils sont relus toutes les 5 s (2 s panneau ouvert) ; le reste du temps tout dort."""
-import ctypes, json, os, platform, shutil, subprocess, sys, tempfile, threading, time, traceback, urllib.request, winreg
+import ctypes, faulthandler, json, os, platform, shutil, subprocess, sys, tempfile, threading, time, traceback, urllib.request, winreg
 from ctypes import wintypes
 import pystray, webview
 import devices as D
 from PIL import Image, ImageDraw, ImageFont
 
-VERSION, REPO = '0.2.8', 'eliasm4r/Onyx'
+VERSION, REPO = '0.2.9', 'eliasm4r/Onyx'
 POLL_S, POLL_OPEN_S = 5, 2                           # relecture : panneau fermé / ouvert (lecture HID ~quelques ms)
 LOW = (255, 77, 125)
 WIDTH = 320                                          # largeur du panneau en px CSS
@@ -116,6 +116,8 @@ def devices():
             settings['colors'][d['k']] = settings['colors'].pop(old)
         seen[d['k']] = d
     now, p, out = {d['k'] for d in found}, prefs(), []
+    for k in [k for k in seen if k.startswith('usb:') and k not in now]:   # « batterie non lisible » parti : rien à garder
+        del seen[k]
     for d in seen.values():
         on = d['on'] and d['k'] in now
         if d['k'] in settings['hidden'] or (not on and not p['show_off']):
@@ -240,6 +242,7 @@ RUN_KEY, APP_KEY, APP = r'Software\Microsoft\Windows\CurrentVersion\Run', r'Soft
 SETTINGS = os.path.join(os.environ.get('APPDATA', HERE), 'Onyx', 'settings.json')
 WEBVIEW2 = '{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
 LOGFILE = os.path.join(os.path.dirname(SETTINGS), 'onyx.log')
+CRASHFILE = os.path.join(os.path.dirname(SETTINGS), 'crash.log')   # trace Python d'un plantage natif (faulthandler)
 STARTED = time.time()
 
 
@@ -252,6 +255,27 @@ def log(msg):
             f.write('\n'.join(old + [time.strftime('%Y-%m-%d %H:%M:%S ') + msg]) + '\n')
     except OSError:
         pass
+
+
+def start_crash_guard():
+    """Plantage brutal (bibliothèque USB, WebView2) : rien n'a le temps d'écrire dans onyx.log.
+    faulthandler écrit la pile Python dans crash.log, et Windows relance Onyx après un plantage ou un gel."""
+    global _crash_fh
+    tail = log_tail(1)
+    if tail and not tail[0].endswith(' quit'):
+        log('previous run ended without Quit (crash, freeze or killed)')
+    try:
+        if os.path.exists(CRASHFILE) and os.path.getsize(CRASHFILE) > 64_000:
+            os.remove(CRASHFILE)
+        _crash_fh = open(CRASHFILE, 'a', encoding='utf-8')
+        _crash_fh.write(f'--- {time.strftime("%Y-%m-%d %H:%M:%S")} start {VERSION}\n')
+        _crash_fh.flush()
+        faulthandler.enable(_crash_fh, all_threads=False)   # le fil qui plante suffit
+    except OSError:
+        pass
+    sys.excepthook = lambda t, v, tb: log('fatal error: ' + ''.join(traceback.format_exception(t, v, tb))[-600:])
+    if getattr(sys, 'frozen', False):
+        ctypes.windll.kernel32.RegisterApplicationRestart('--startup', 4 | 8)   # crash ou gel ; pas après une mise à jour Windows
 
 
 def log_tail(n=15):
@@ -442,6 +466,12 @@ def report(devs):
         lines += ['', f'[sources] {e!r}']
     lines += ['', '[errors]'] + (D.LOG[-10:] or ['-'])
     lines += ['', '[log]'] + (log_tail() or ['-'])
+    try:
+        crash = open(CRASHFILE, encoding='utf-8', errors='replace').read().strip().splitlines()
+    except OSError:
+        crash = []
+    if crash:
+        lines += ['', '[crash]'] + crash[-40:]
     return '\n'.join(lines)
 
 
@@ -968,6 +998,8 @@ def main():
     window.events.closing += on_closing
     if '--updated' in sys.argv:                      # on vient de se mettre à jour tout seul : on le dit, une fois
         threading.Timer(4, lambda: icon.notify(T('n_updated', v=VERSION), APP)).start()
+    if not IS_DEMO:
+        start_crash_guard()
     log(f'start {VERSION}')
     webview.start(poll_loop, http_server=True)
     if not stopping.is_set():                        # fenêtre détruite sans Quitter (WebView2 tombé…) : Onyx revient

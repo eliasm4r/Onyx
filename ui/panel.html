@@ -614,10 +614,9 @@ $('wlang').addEventListener('change', e => api()?.set_lang(e.target.value));
 
 /* ---------------- rendu : seulement quand la fenêtre est affichée ---------------- */
 function resize(){ renderer.setSize(canvas.clientWidth, canvas.clientHeight, false); cam.aspect = canvas.clientWidth/canvas.clientHeight; cam.updateProjectionMatrix(); }
-window.setVisible = v => { visible = v; later = false; if (v && !welcome()) resize(); if (!v && page) closePage(); showUpdate(); };
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clock = new THREE.Clock();
-renderer.setAnimationLoop(() => {
+const loop = () => {
   const dt = clock.getDelta(), m = current; if (!visible || !m || welcome()) return;
   if (canvas.width !== Math.round(canvas.clientWidth*renderer.getPixelRatio())) resize();   // canvas encore à 0 après l'accueil
   const still = reduce || S.prefs.spin === false;
@@ -625,7 +624,9 @@ renderer.setAnimationLoop(() => {
   m.pivot.position.y = still ? 0 : Math.sin(clock.elapsedTime*1.5)*.05;
   shadow.position.y = m.bottom - .12; shadow.material.opacity = .6 - Math.sin(clock.elapsedTime*1.5)*.1;
   renderer.render(scene, cam);
-});
+};
+// boucle 3D arrêtée quand le panneau est masqué : sinon la vue web se réveille 60 fois par seconde pour rien
+window.setVisible = v => { visible = v; later = false; if (v) clock.getDelta(); renderer.setAnimationLoop(v ? loop : null); if (v && !welcome()) resize(); if (!v && page) closePage(); showUpdate(); };
 addEventListener('resize', resize);
 addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (document.body.classList.contains('update')){ later = true; showUpdate(); } else if (page) closePage(); else api()?.close(); });
 let focused = false;   // n'envoie la perte de focus que si la fenêtre a déjà eu le focus (clic sur l'icône)

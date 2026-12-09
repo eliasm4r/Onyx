@@ -427,12 +427,13 @@ HEADSET_WORDS = re.compile(r'headset|headphone|casque|arctis|cloud|kraken|barrac
 WIRELESS_WORDS = re.compile(r'wireless|sans fil|2\.4|dongle|receiver|lightspeed|hyperspeed|slipstream', re.I)
 
 
-def unknown_headsets(hid_list, known):
-    """Casques sans fil reconnus par leur nom USB mais dont aucune source ne lit la batterie."""
+def unknown_headsets(hid_list, known, brands=()):
+    """Casques sans fil reconnus par leur nom USB mais dont aucune source ne lit la batterie.
+    brands : marques dont un casque est déjà lu ; un autre de la même marque est le même casque vu par son câble."""
     out, seen = [], set(known)
     for d in hid_list:
         vp, name = (d['vendor_id'], d['product_id']), (d['product_string'] or '').strip()
-        if vp in seen or not (HEADSET_WORDS.search(name) and WIRELESS_WORDS.search(name)):
+        if vp in seen or vp[0] in brands or not (HEADSET_WORDS.search(name) and WIRELESS_WORDS.search(name)):
             continue
         seen.add(vp)
         out.append(dev(f'usb:{vp[0]:04x}:{vp[1]:04x}', 'headset', RECEIVER_SUFFIX.sub('', name) or name, '@wireless', None, False, usb=vp))
@@ -1190,7 +1191,8 @@ def scan():
     _watch([read_generic])
     out += _slow.get(read_generic, (0, []))[1]
     try:
-        out += unknown_headsets(hid.enumerate(), {d['usb'] for d in out if d.get('usb')})
+        out += unknown_headsets(hid.enumerate(), {d['usb'] for d in out if d.get('usb')},
+                                {d['usb'][0] for d in out if d.get('usb') and d['type'] == 'headset' and d['pct'] is not None})
     except Exception:
         LOG.append(traceback.format_exc())
     del LOG[:-20]
@@ -1429,6 +1431,7 @@ def self_test():
             dict(vendor_id=0x1038, product_id=0x12AD, product_string='Arctis 7 Wireless'),
             dict(vendor_id=0x1111, product_id=1, product_string='USB Headset'),            # filaire : ignoré
             dict(vendor_id=0x2222, product_id=2, product_string='Cloud Alpha Wireless')]
+    assert [d['name'] for d in unknown_headsets(fake, set(), {0x1038})] == ['Cloud Alpha Wireless']   # SteelSeries déjà lu : pas de doublon
     u = unknown_headsets(fake, {(0x2222, 2)})
     assert [d['name'] for d in u] == ['Arctis 7 Wireless'] and u[0]['pct'] is None
     assert isinstance(scan(), list)                        # aucune source ne fait planter le scan
