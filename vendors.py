@@ -94,7 +94,10 @@ def q_hx(h, pid):
 
 
 # ---------------------------------------------------------------- Kysona / Compx 17 octets (Redragon, VXE R1, Attack Shark, Hitscan, Pulsar XS-1, G-Wolves, HECATE)
-KYS_CABLE = {0xF55E, 0xF58C, 0xF58F, 0xF506, 0xFB43, 0x1272}
+KYS_CABLE = {0xF55E, 0xF58C, 0xF58F, 0xF506, 0xFB43, 0x1272, 0x103F}
+# VXE MAD R / MAD R+ (8K 1040, 1K 104D, câble 103F) et R1 SE (10C9), d'après madr (dkbednarczyk/madr) : même trame,
+# mais pas de question « souris reliée » (commande 03) ; endormie = tension (octets 8-9) à zéro
+VXE = {0x1040: 'VXE MAD R', 0x104D: 'VXE MAD R', 0x103F: 'VXE MAD R', 0x10C9: 'VXE R1 SE'}
 
 
 def kys_frame(cmd):
@@ -109,12 +112,14 @@ def kys_ok(r, cmd):
 
 
 def q_kys(h, pid):
-    online = _xfer(h, kys_frame(0x03), lambda r: kys_ok(r, 0x03))
+    online = None if pid in VXE else _xfer(h, kys_frame(0x03), lambda r: kys_ok(r, 0x03))
     if online is not None and online[6] == 0:
         return OFF                                           # dongle seul, souris pas reliée
     r = _xfer(h, kys_frame(0x04), lambda r: kys_ok(r, 0x04))
     if r is None:
         return OFF if online is not None else None           # reliée mais muette : en veille
+    if pid in VXE and r[8] == r[9] == 0:
+        return OFF                                           # endormie : pas de tension
     if r[6] > 100:
         return None
     return r[6], r[7] == 1 or pid in KYS_CABLE
@@ -259,7 +264,8 @@ FAMILIES = [
     ('hyperx', 'mouse', lambda d: (d['vendor_id'] == 0x03F0 and d['product_id'] in HX_HASTE | HX_HASTE2
                                    or vp(d) == (0x0951, 0x16E1)) and d['usage_page'] == 0xFF00, q_hx),
     ('kysona', 'mouse', lambda d: ((d['vendor_id'] in (0x3554, 0x35BB, 0x33E4) and d['product_id'] != 0xFA09)
-                                   or vp(d) in {(0x3710, 0x5406), (0x3770, 0x0200), (0x373B, 0x1085), (0x373B, 0x1272)}) and vendor(d), q_kys),
+                                   or vp(d) in {(0x3710, 0x5406), (0x3770, 0x0200), (0x373B, 0x1085), (0x373B, 0x1272)}
+                                   or d['vendor_id'] == 0x373B and d['product_id'] in VXE) and vendor(d), q_kys),
     ('nearlink', 'mouse', lambda d: vp(d) in {(0x373B, 0x1216), (0x373B, 0x124C)} and d['usage_page'] == 0xFF05, q_nearlink),
     ('keychron', 'mouse', lambda d: d['vendor_id'] == 0x3434 and d['product_id'] in {0xD028, 0xD05A, 0xD048, 0xD049, 0xD09D, 0xD026}
                                     and d['usage_page'] == 0xFFC1, q_keychron),
@@ -297,7 +303,7 @@ def scan(hid, log):
                 break
         if res is None:
             continue
-        name = (d['product_string'] or '').strip() or f'{fam.title()} {vid:04x}:{pid:04x}'
+        name = (VXE.get(pid) if vid == 0x373B else None) or (d['product_string'] or '').strip() or f'{fam.title()} {vid:04x}:{pid:04x}'
         on = res != OFF
         out.append((vid, pid, name, kind, res[0] if on else None, res[1] if on else False, on))
     return out
@@ -342,6 +348,11 @@ def self_test():
         return Fake(reply)
     assert q_kys(kys(1, 76), 0xF55D) == (76, True) and q_kys(kys(0), 0xF55D) == OFF and q_kys(kys(1), 0xF55D) == OFF
     assert not kys_ok([8, 4] + [0] * 15, 4)                                      # mauvaise somme : refusée
+    # VXE MAD R : réponse capturée sur un dongle VXE (90 %, 4,038 V) ; pas de commande 03 ; endormie = tension nulle
+    vx = lambda pct, mv, chg=0: Fake(lambda b: [(lambda x: x + [(0x55 - sum(x)) & 0xFF])([8, 4, 0, 0, 0, 2, pct, chg, mv >> 8, mv & 0xFF, 0, 0, 0, 0, 0, 0])]
+                                     if b[1] == 4 else [[8, 3] + [0] * 15])          # 03 répondrait « pas reliée » : ignoré
+    assert q_kys(vx(90, 0x0FC6), 0x1040) == (90, False) and q_kys(vx(40, 0x0F00, 1), 0x1040) == (40, True)
+    assert q_kys(vx(90, 0), 0x1040) == OFF and q_kys(vx(55, 0x0F00), 0x103F) == (55, True)   # câble = en charge
     # NearLink : somme en octet 1, niveau + charge
     f = nl_frame(0x07)
     assert len(f) == 64 and f[1] == (0x72 + 0x02 + 0x01 + 0x07 + 0x01) & 0xFF
@@ -371,6 +382,7 @@ def self_test():
     match = lambda d: [f[0] for f in FAMILIES if f[2](d)]
     assert match(ent(0x258A, 0x2022, 0xFF00)) == ['glorious'] and match(ent(0x258A, 0x9999, 0xFF00)) == []   # Sinowealth inconnu : jamais
     assert match(ent(0x3554, 0xFA09, 0xFF02)) == ['aula'] and match(ent(0x3554, 0xF55D, 0xFF02)) == ['kysona']
+    assert match(ent(0x373B, 0x1040, 0xFF02)) == ['kysona'] and match(ent(0x373B, 0x1040, 0x0001)) == []   # VXE MAD R 8K
     assert match(ent(0x03F0, 0x06BE, 0xFF00)) == []                                # HyperX Cloud III S : lu ailleurs
     assert match(ent(0x3554, 0xF55D, 0x0001)) == []                                # collection souris standard : jamais
     print('vendors ok')
