@@ -392,7 +392,9 @@ def install_update():
         icon.notify(T('n_update_fail'), APP)
         return False
     ctypes.windll.kernel32.CloseHandle(MUTEX)       # le nouveau ne doit pas se croire déjà lancé
-    subprocess.Popen([exe, '--startup'])
+    # nouveau processus indépendant : sinon il réutilise le dossier _MEI de l'ancien, que l'ancien ne peut plus supprimer
+    subprocess.Popen([exe, '--startup'], env=dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT='1'), cwd=os.path.dirname(exe),
+                     close_fds=True, creationflags=0x00000008 | 0x00000200)   # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
     quit_app()
     return True
 
