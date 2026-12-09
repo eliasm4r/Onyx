@@ -29,6 +29,8 @@
 - [x] Casques Logitech G par la tension (HID++ 0x1F20, courbe de Solaar) — **non testé sur matériel**
 - [x] DualShock 4 : modèle 3D blanc par défaut (première couleur)
 - [x] Razer BlackShark V2 HyperSpeed (casque de ta pote) : protocole du dongle MediaTek — **à confirmer chez elle**
+- [x] Bluetooth : appareil appairé mais pas connecté (AirPods dans leur boîte) affiché « Déconnecté » au lieu du dernier % gardé par Windows — **à confirmer chez ta pote**
+- [x] Souris de niche (vendors.py) : Glorious, Lamzu, WLMouse, Hitscan, HyperX Pulsefire, Redragon / VXE / ATK / Attack Shark / Pulsar / G-Wolves (Compx), VXE NearLink, Finalmouse, Keychron, MCHOSE, Pulsar X2 V3, Darmoshark, claviers AULA — **non testé sur matériel**
 - [x] Deux manettes du même type : clé = adresse MAC (les couleurs ne s'inversent plus)
 
 ## 4. Fonctionnalités

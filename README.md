@@ -122,9 +122,23 @@ settings, then quits; delete `Onyx.exe` afterwards.
 | SteelSeries Aerox 3 / 5 / 9 Wireless, Prime Wireless, Prime Mini Wireless, Rival 3 Wireless, Rival 650 | 2.4 GHz, USB | 5 % steps (Aerox, Prime), exact (Rival) | yes |
 | Razer wireless mice, keyboards, headsets | HyperSpeed dongle | exact | yes |
 | Razer BlackShark V2 HyperSpeed | 2.4 GHz dongle, USB cable | exact | yes |
+| Glorious Model O / D wireless, Lamzu, WLMouse, Hitscan | 2.4 GHz, USB | exact | yes |
+| HyperX Pulsefire Haste, Haste 2, Haste 2 Core / Mini, Dart | 2.4 GHz, USB | exact | yes |
+| Redragon, VXE / ATK R1, Attack Shark R11, Pulsar XS-1, G-Wolves, HECATE (Compx receivers) | 2.4 GHz | exact | yes |
+| VXE R1 NearLink | NearLink dongle, USB | exact | yes |
+| Pulsar X2 V3, X3, Feinmann F01 | 2.4 GHz, USB | exact | — |
+| Finalmouse UltralightX, Starlight X | 2.4 GHz | exact | yes |
+| Keychron mice (Ultra-Link 8K, M5, M6, G6 HE, Nape Pro) | 2.4 GHz, USB | exact | yes |
+| MCHOSE V3 mice, K7 | 2.4 GHz, USB | exact | yes |
+| Darmoshark M3S Pro, WAIZOWL OGM | 2.4 GHz | exact | no |
+| AULA F75 and other keyboards on the Compx 2.4 GHz receiver | 2.4 GHz | exact | no |
 | Bluetooth headsets, earbuds, mice, keyboards | battery reported by Windows | exact | no |
 
 Devices seen once stay in the list, greyed out, after they are turned off.
+Bluetooth devices that are paired but not connected (earbuds in their case, for example) show as disconnected,
+not with the last battery level Windows remembers.
+The gaming-mouse brands in the middle of the table use protocols reverse-engineered by other open-source projects
+(see Credits); most of them have not been tested with Onyx on real hardware yet.
 
 ## FAQ
 
@@ -193,6 +207,8 @@ python -m PyInstaller Onyx.spec   # build dist\Onyx.exe
 - [three.js](https://threejs.org) (MIT) for the 3D view; [pywebview](https://pywebview.flowrl.com) and
   [pystray](https://github.com/moses-palmer/pystray) for the panel and the icon; [hidapi](https://github.com/libusb/hidapi) to talk to the devices.
 - [HeadsetControl](https://github.com/Sapd/HeadsetControl) (GPL-3.0), bundled in `bin/` to read and set many gaming headsets.
+- Battery protocols of the gaming-mouse brands as documented by [Wireless-Device-Battery-Monitor](https://github.com/krisgfx9/Wireless-Device-Battery-Monitor),
+  [jige-battery](https://github.com/deepfry666/jige-battery) and [taskbar-battery-widget](https://github.com/Gabrielfch/taskbar-battery-widget).
 - Report layouts of the PlayStation controllers from the Linux `hid-playstation` driver; SteelSeries mouse commands from
   [rivalcfg](https://github.com/flozz/rivalcfg); Logitech HID++ battery decoding and voltage curve from [Solaar](https://github.com/pwr-Solaar/Solaar).
 - Razer BlackShark V2 HyperSpeed protocol reverse-engineered by [justik13](https://github.com/justik13/razer-blackshark-v2-hyperspeed-webhid)

@@ -5,6 +5,7 @@ Une source qui plante ne casse jamais les autres (voir scan())."""
 import ctypes, json, os, re, subprocess, sys, time, traceback, uuid, zlib
 from ctypes import wintypes
 import hid
+import vendors
 
 LOG = []   # dernières erreurs, pour le rapport de diagnostic
 HERE = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__)))
@@ -698,6 +699,7 @@ KEY_BATTERY = _key('104EA319-6EE2-4701-BD47-8DDBF425BBE5', 2)      # DEVPKEY_Blu
 KEY_NAME = _key('a45c254e-df1c-4efd-8020-67d146a850e0', 14)        # DEVPKEY_Device_FriendlyName
 KEY_CONTAINER = _key('8c7ed206-3f8a-4827-b3ab-ae9e1faefc6c', 2)    # DEVPKEY_Device_ContainerId
 KEY_COD = _key('2bd67d8b-8beb-48d5-87e0-6cda3428040a', 10)         # DEVPKEY_Bluetooth_ClassOfDevice
+KEY_CONNECTED = _key('83DA6326-97A6-4088-9453-A1923F573B29', 15)  # DEVPKEY_Device_IsConnected (booléen)
 
 _sa = ctypes.WinDLL('setupapi')
 _sa.SetupDiGetClassDevsW.restype = ctypes.c_void_p
@@ -715,6 +717,8 @@ def _prop(h, info, key):
         return None
     if t.value == 0x03:                                  # BYTE
         return buf.raw[0]
+    if t.value == 0x11:                                  # BOOLEAN (0xFF = vrai)
+        return buf.raw[0] != 0
     if t.value == 0x07:                                  # UINT32
         return int.from_bytes(buf.raw[:4], 'little')
     if t.value == 0x12:                                  # STRING
@@ -750,8 +754,26 @@ def bt_type(name, cod):
     return 'other'
 
 
+def bt_merge(nodes):
+    """Nœuds Windows d'appareils Bluetooth -> un appareil par conteneur.
+    Windows garde le dernier % connu après déconnexion : un appareil est connecté si l'un de ses nœuds le dit
+    (le drapeau est souvent sur le nœud principal, pas sur celui qui porte la batterie). Aucun drapeau : connecté."""
+    found, conn = {}, {}
+    for n in nodes:
+        if n['conn'] is not None:
+            conn[n['cid']] = conn.get(n['cid'], False) or n['conn']
+        if n['pct'] is None:
+            continue
+        prev = found.get(n['cid'])
+        if not prev or len(n['name']) < len(prev['name']):   # plusieurs profils pour un même appareil : nom le plus court
+            found[n['cid']] = dev(f"bt:{n['cid'].hex()}", bt_type(n['name'], n['cod']), n['name'], 'Bluetooth', n['pct'], False)
+    for cid, d in found.items():
+        d['on'] = conn.get(cid, True)
+    return list(found.values())
+
+
 def read_bluetooth():
-    found = {}
+    nodes = []
     for enum in ('BTHENUM', 'BTHLE'):
         h = _sa.SetupDiGetClassDevsW(None, enum, None, 0x2 | 0x4)   # DIGCF_PRESENT | DIGCF_ALLCLASSES
         if not h or h == ctypes.c_void_p(-1).value:
@@ -760,17 +782,15 @@ def read_bluetooth():
             i, info = 0, SP_DEVINFO_DATA(ctypes.sizeof(SP_DEVINFO_DATA))
             while _sa.SetupDiEnumDeviceInfo(h, i, ctypes.byref(info)):
                 i += 1
-                pct = _prop(h, info, KEY_BATTERY)
-                if pct is None:
+                pct, conn = _prop(h, info, KEY_BATTERY), _prop(h, info, KEY_CONNECTED)
+                if pct is None and conn is None:
                     continue
                 name = SUFFIXES.sub('', (_prop(h, info, KEY_NAME) or '@bt_device').strip())
-                cid = _prop(h, info, KEY_CONTAINER) or name.encode()
-                prev = found.get(cid)
-                if not prev or len(name) < len(prev['name']):   # plusieurs profils pour un même appareil : nom le plus court
-                    found[cid] = dev(f'bt:{cid.hex()}', bt_type(name, _prop(h, info, KEY_COD)), name, 'Bluetooth', pct, False)
+                nodes.append(dict(cid=_prop(h, info, KEY_CONTAINER) or name.encode(), name=name, pct=pct, conn=conn,
+                                  cod=_prop(h, info, KEY_COD) if pct is not None else None))
         finally:
             _sa.SetupDiDestroyDeviceInfoList(h)
-    return list(found.values())
+    return bt_merge(nodes)
 
 
 # ---------------------------------------------------------------- Logitech sans fil (HID++ 2.0)
@@ -941,9 +961,15 @@ def read_razer():
     return out
 
 
+# ---------------------------------------------------------------- marques de niche (vendors.py)
+def read_vendors():
+    return [dev(f'v:{vid:04x}:{pid:04x}', kind, name, '@24ghz', pct, chg, on=on, usb=(vid, pid))
+            for vid, pid, name, kind, pct, chg, on in vendors.scan(hid, lambda m: LOG.append(m))]
+
+
 # ---------------------------------------------------------------- tout
-SOURCES = [read_playstation, read_switch, read_hyperx, read_headsetcontrol, read_corsair, read_steelseries, read_blackshark, read_xbox, read_logitech, read_razer, read_bluetooth]
-EVERY = {read_bluetooth: 30, read_headsetcontrol: 5, read_corsair: 5, read_steelseries: 5, read_blackshark: 5}   # Windows met la valeur Bluetooth à jour lentement ; HeadsetControl = un processus
+SOURCES = [read_playstation, read_switch, read_hyperx, read_headsetcontrol, read_corsair, read_steelseries, read_blackshark, read_xbox, read_logitech, read_razer, read_vendors, read_bluetooth]
+EVERY = {read_bluetooth: 30, read_headsetcontrol: 5, read_corsair: 5, read_steelseries: 5, read_blackshark: 5, read_vendors: 5}   # Windows met la valeur Bluetooth à jour lentement ; HeadsetControl = un processus
 _slow = {}
 
 
@@ -1068,6 +1094,8 @@ def self_test():
     assert battery_value([0, 150], battery_fields(desc)[0]) is None                # hors bornes
     assert battery_fields(bytes([0x05, 0x01, 0x09, 0x02, 0xA1, 0x01, 0x75, 0x08, 0x95, 0x03, 0x81, 0x06, 0xC0])) == []   # souris sans batterie
     assert isinstance(read_generic(set()), list)
+    vendors.self_test()
+    assert isinstance(read_vendors(), list)
     # SteelSeries
     assert parse_ss([0xD2, 0x80 | 15], True) == (70, True) and parse_ss([0x92, 21], True) == (100, False)
     assert parse_ss([0xD2, 0], True) is None and parse_ss([], True) is None          # souris éteinte
@@ -1090,6 +1118,13 @@ def self_test():
     assert blackshark_battery(FakeBS({0x21: 90}), 0x80) == (90, False)          # pas de réponse à 0x2A : pas en charge
     assert blackshark_battery(FakeBS({}), 0x80) is None                         # casque éteint
     assert isinstance(read_blackshark(), list)
+    # Bluetooth : AirPods déconnectés (Windows garde le dernier %) ; drapeau sur le nœud principal seulement
+    n = lambda cid, name, pct=None, conn=None: dict(cid=cid, name=name, pct=pct, conn=conn, cod=None)
+    m = bt_merge([n(b'a', 'AirPods', conn=False), n(b'a', 'AirPods Hands-Free', 70, conn=False),
+                  n(b'b', 'Stealth 500X', conn=True), n(b'b', 'Stealth 500X Hands-Free', 100, conn=False),
+                  n(b'c', 'Vieille souris', 40)])
+    assert [(d['name'], d['pct'], d['on']) for d in m] == [('AirPods Hands-Free', 70, False), ('Stealth 500X Hands-Free', 100, True),
+                                                          ('Vieille souris', 40, True)]
     # Switch
     assert parse_switch([0x30, 0, 0x91]) == (100, True)    # 8 plein + en charge
     assert parse_switch([0x21, 0, 0x40]) == (40, False)
