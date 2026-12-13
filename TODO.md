@@ -138,4 +138,5 @@ Constat : la DualSense / DualShock 4 ne garde aucune couleur en mémoire ; c'est
 - [x] **Téléphone / PS5 / autre PC** : impossible (pas de mémoire pour la lumière, micrologiciel signé par Sony) ; expliqué dans la FAQ du README (souris VXE MAD R+ 8K, clavier K65 PLUS) ; marqués *tested* dans le README / site
 - [x] README : « Supported devices » réduit à un paragraphe, tableau complet replié (« Full list ») ; `compat.py` le lit toujours
 - [x] Release 0.3.6, Scoop, manifestes winget
-- [ ] Soumettre winget 0.3.6 (après acceptation de la PR 0.3.5 #505429)
+- [x] Soumettre winget 0.3.6 : PR microsoft/winget-pkgs#505439 (la #505429 de la 0.3.5 reste ouverte, à fermer)
+- [x] Envoi winget automatique : `.github/workflows/winget.yml` soumet chaque nouveau dossier `winget/manifests/.../<version>` poussé sur main — **il faut le secret `WINGET_TOKEN`**

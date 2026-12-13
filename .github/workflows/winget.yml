@@ -1,0 +1,39 @@
+# Chaque nouveau dossier de version dans winget/manifests (poussé après une release) est envoyé à microsoft/winget-pkgs.
+name: Winget
+on:
+  push:
+    branches: [main]
+    paths: ['winget/manifests/**']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to submit (e.g. 0.3.6)'
+        required: true
+permissions:
+  contents: read
+jobs:
+  submit:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Submit new manifests
+        shell: pwsh
+        env:
+          WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
+          BEFORE: ${{ github.event.before }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          if ($env:VERSION) { $dirs = @("winget/manifests/e/eliasm4r/Onyx/$env:VERSION") }
+          else {
+            $dirs = git diff --name-only --diff-filter=A $env:BEFORE $env:GITHUB_SHA -- winget/manifests |
+                    ForEach-Object { Split-Path -Parent $_ } | Sort-Object -Unique
+          }
+          if (-not $dirs) { 'No new version folder'; exit 0 }
+          if (-not $env:WINGET_CREATE_GITHUB_TOKEN) { throw 'WINGET_TOKEN secret is missing' }
+          Invoke-WebRequest https://aka.ms/wingetcreate/latest -OutFile wingetcreate.exe
+          foreach ($d in $dirs) {
+            ./wingetcreate.exe submit $d
+            if ($LASTEXITCODE) { throw "submit failed for $d" }
+          }
