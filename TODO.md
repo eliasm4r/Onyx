@@ -78,7 +78,7 @@
 - [x] « ça rename pas » chez le frère : `update to 0.2.9 failed: PermissionError` (fichier utilisé par un autre processus, l'antivirus) en 0.2.8. Réglé depuis la 0.2.10 (nouvel essai pendant ~10 s) : son passage 0.2.10 → 0.3.0 a marché
 - [x] **Quoi de neuf** refait : carte avec le logo et la version, sections (Nouveau / Mises à jour / Corrigé), puces en cartes, gras, boutons « Notes complètes » et « Compris », 6 langues
 - [x] Release v0.3.1, manifestes Scoop et winget 0.3.1
-- [ ] Soumettre winget (`wingetcreate submit winget/manifests/e/eliasm4r/Onyx/0.3.5`) — à faire par toi
+- [x] Soumettre winget 0.3.5 : PR microsoft/winget-pkgs#505429 (2026-12-13), en attente de validation
 - [ ] **Frère : confirmer la 0.3.1** — encore en 0.3.0 à 18:50 (aucune ligne de mise à jour dans son log). Installée à la main pour tester : attendre une ligne `start 0.3.1` dans son onyx.log et plus aucun `0xc0000374` dans crash.log
 
 ## 7. Récupérer les logs à distance
@@ -94,7 +94,8 @@
 
 ## 9. Plus d'appareils de niche (2026-12-09)
 - [x] Lot 1 : ASUS ROG (souris, claviers, Omni / SpeedNova, Pelta, Delta II, Cetra Open), MSI VERSA 300 ELITE / GM31, ZOWIE EC-CW, VAXEE, Ninjutso Sora V2 / Ten, Endgame Gear 4k, NZXT Lift Elite, Cooler Master MM712 / MM731, récepteurs Rongyuan (Attack Shark, Ajazz, MonsGeek, Akko… 80 récepteurs) ; câble + dongle du même modèle = une ligne
-- [ ] Lot 2 à regarder : VGN / VXE (HUB), Areson Redragon M913 / M915, Fantech XD5, ZOWIE DW / U2 (tension), Rapoo VT (rapports passifs), Turtle Beach Stealth 700 Gen 3, Audeze Maxwell, Razer BlackShark V3 / V2 Pro, Sony INZONE, Jabra, Keychron claviers, NuPhy, Wobkey, MCHOSE claviers / casques, 8BitDo, GameSir, Flydigi
+- [x] Lot 2 (protocoles de BatteryHub, GPL-3 comme Onyx) : MCHOSE V9 Turbo / V9 PRO (BLK `291D:385D`), casque VGN OMNISOUND (`55 65 01`), souris VGN / VXE sur récepteur `391D` (trame Kysona), Flydigi Vader 5 Pro / Apex 5, GameSir Super Nova / Tarantula Pro ; déjà lus par HeadsetControl 4.3 : Audeze Maxwell, Sony INZONE, Jabra, BlackShark V2 Pro, ASTRO A50 (ajoutés au README) — **non testé sur matériel**
+- [ ] Lot 2 restant : Areson (Redragon M913 / M915) et Fantech XD5 (requête et réponse sur deux collections HID : `scan()` n'en ouvre qu'une) ; Rapoo VT (rapports passifs : il faudrait garder le récepteur ouvert) ; 8BitDo Ultimate 2 (risque de doublon avec Windows.Gaming.Input) ; Turtle Beach Stealth 700 Gen 3 (RACE / CoAP, octets non documentés) ; Razer BlackShark V3, ZOWIE DW / U2, claviers Keychron (firmware modifié requis), NuPhy, Wobkey : protocole non publié
 - [x] Crédits : plus de section dans le README ni de mentions de projets dans le code ; seuls les avis obligatoires (modèles 3D CC BY, HeadsetControl, three.js, Inter) restent dans `NOTICE.txt`, livré avec l'exe
 - [x] Sortir la 0.3.2 (lot 1 + K65 PLUS + VXE MAD R+ + section 10) : release, bucket Scoop, manifestes winget
 
@@ -129,4 +130,11 @@ Constat : sur un portable avec du Bluetooth, les appareils appairés mais étein
 ## 13. Cousin : rapport 0.3.4 (2026-12-09)
 - [x] **Souris VXE MAD R+ toujours absente** : `read_vendors: disabled (stuck), never finished`. Cause : `_drain()` de vendors.py lisait avec `read(128, 0)`, et avec hidapi 0 = attente infinie ; la 1re lecture sans rapport en attente bloquait tout le lecteur des marques de niche (toutes les souris de vendors.py, pas que VXE). Passé à 1 ms ; le faux appareil des tests refuse maintenant un délai 0 (le test échouait avant le correctif)
 - [x] **K65 PLUS** : lu en câble (99 %, en charge) ; le récepteur restait en ligne « déconnecté » (rangée dans le groupe replié, d'où « il n'apparaît pas 2x ») car un scan où le câble ne s'ouvre pas (`open failed`) le gardait sous sa propre clé. Clé Corsair tirée du nom (`corsair:k65pluswireless`), réglages repris de l'ancienne clé (`migrate_key` : nom, couleur, masqué, ordre…)
-- [x] **Cousin : 0.3.5 testée, ça marche** (souris VXE MAD R+ 8K, clavier K65 PLUS) ; marqués *tested* dans le README / site
+- [x] **Cousin : 0.3.5 testée, ça marche**
+
+## 14. Version 0.3.6 : couleur de la manette qui tient, lot 2, README (2026-12-13)
+Constat : la DualSense / DualShock 4 ne garde aucune couleur en mémoire ; c'est l'appareil connecté qui la règle à chaque fois. `apply_lights()` n'envoie la couleur qu'une fois par connexion (`sent`), donc Steam (Steam Input) la remplace juste après et Onyx ne la renvoie jamais.
+- [x] **Sur le PC, avec Steam / un jeu** : lumière, LEDs joueur et LED micro renvoyées à chaque tour (5 s, 2 s panneau ouvert) au lieu d'une fois par connexion ; la vibration n'est pas touchée (son drapeau n'est pas mis) — **à tester sur la vraie manette** : clignotement si Steam renvoie aussi la sienne, ou petit fondu à chaque envoi
+- [x] **Téléphone / PS5 / autre PC** : impossible (pas de mémoire pour la lumière, micrologiciel signé par Sony) ; expliqué dans la FAQ du README (souris VXE MAD R+ 8K, clavier K65 PLUS) ; marqués *tested* dans le README / site
+- [x] README : « Supported devices » réduit à un paragraphe, tableau complet replié (« Full list ») ; `compat.py` le lit toujours
+- [ ] Release 0.3.6, Scoop, manifestes winget (soumission winget 0.3.6 : à faire par toi)

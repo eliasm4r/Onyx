@@ -111,50 +111,62 @@ settings, then quits; delete `Onyx.exe` afterwards.
 
 ## Supported devices
 
-| Family | Connection | Level | Charging |
-|---|---|---|---|
-| PlayStation DualSense (tested), DualSense Edge | USB, Bluetooth | 10 % steps | yes |
-| PlayStation DualShock 4 (tested) | USB, Bluetooth, Sony wireless adapter | 10 % steps | yes |
-| Xbox controllers | Xbox Wireless, Bluetooth (Windows.Gaming.Input) | exact (4 steps on older setups, through XInput) | yes |
-| Nintendo Switch Pro Controller, Joy-Con | USB, Bluetooth | 5 steps | yes |
-| HyperX Cloud III S Wireless (tested) | 2.4 GHz dongle | exact | yes |
-| SteelSeries, Logitech G, Corsair, Roccat… headsets | 2.4 GHz dongle, via [HeadsetControl](https://github.com/Sapd/HeadsetControl) | exact | yes |
-| Corsair wireless headsets, mice, keyboards (HS80, Virtuoso, Dark Core, K65 PLUS (tested)…) | Slipstream / 2.4 GHz receiver | exact | yes |
-| Any USB or wireless device that reports its battery the standard HID way | USB, 2.4 GHz | exact | no |
-| Other wireless headsets (recognised by their USB or Windows audio name) | 2.4 GHz dongle | shown by name, battery not readable | — |
-| Logitech wireless mice, keyboards and G headsets (G Pro X 2, G Pro Wireless, G502 X, G305, MX Master, MX Anywhere, G733, G435…) | Lightspeed / Bolt / Unifying receiver (HID++ 2.0) | exact (headsets: from the battery voltage) | yes |
-| SteelSeries Aerox 3 / 5 / 9 Wireless, Prime Wireless, Prime Mini Wireless, Rival 3 Wireless, Rival 650 | 2.4 GHz, USB | 5 % steps (Aerox, Prime), exact (Rival) | yes |
-| Razer wireless mice, keyboards, headsets | HyperSpeed dongle | exact | yes |
-| Razer BlackShark V2 HyperSpeed | 2.4 GHz dongle, USB cable | exact | yes |
-| Razer Nari Ultimate, Barracuda X (first dongle) | 2.4 GHz dongle | exact | yes |
-| Glorious Model O / D wireless, Lamzu, WLMouse, Hitscan | 2.4 GHz, USB | exact | yes |
-| HyperX Pulsefire Haste, Haste 2, Haste 2 Core / Mini, Dart | 2.4 GHz, USB | exact | yes |
-| Redragon, VXE / ATK R1, VXE MAD R / MAD R+ (tested), Attack Shark R11, Pulsar XS-1, G-Wolves, HECATE (Compx receivers) | 2.4 GHz | exact | yes |
-| ASUS ROG wireless mice (Keris, Harpe, Gladius, Chakram…), keyboards (Azoth, Falchion, Strix Scope), Pelta / Delta II headsets, Cetra Open | 2.4 GHz, Omni / SpeedNova receiver, USB | exact | yes |
-| Attack Shark, Ajazz, MonsGeek, Akko and other mice and keyboards on Rongyuan receivers | 2.4 GHz | exact | no |
-| MSI VERSA 300 ELITE, Clutch GM31 | 2.4 GHz, USB | exact | yes |
-| BenQ ZOWIE EC-CW | 2.4 GHz, USB | exact | yes |
-| VAXEE 4K / 8K, ZYGEN NP-01S V2 | 2.4 GHz, USB | 5 % steps | yes |
-| Ninjutso Sora V2, Ten / Ten Air | 2.4 GHz, USB | exact | yes |
-| Endgame Gear OP1w 4k, XM2w 4k | 4K dongle | exact | no |
-| NZXT Lift Elite | 2.4 GHz, USB | exact | yes |
-| Cooler Master MM712, MM731 | 2.4 GHz, USB | exact | yes |
-| VXE R1 NearLink | NearLink dongle, USB | exact | yes |
-| Pulsar X2 V3, X3, Feinmann F01 | 2.4 GHz, USB | exact | — |
-| Finalmouse UltralightX, Starlight X | 2.4 GHz | exact | yes |
-| Keychron mice (Ultra-Link 8K, M5, M6, G6 HE, Nape Pro) | 2.4 GHz, USB | exact | yes |
-| MCHOSE V3 mice, K7 | 2.4 GHz, USB | exact | yes |
-| Darmoshark M3S Pro, WAIZOWL OGM | 2.4 GHz | exact | no |
-| AULA F75 and other keyboards on the Compx 2.4 GHz receiver | 2.4 GHz | exact | no |
-| HyperX Cloud Alpha Wireless, Cloud Flight, Cloud Stinger Wireless | 2.4 GHz dongle, via HeadsetControl | exact | yes |
-| 8BitDo, GameSir, PowerA, Nacon controllers | Bluetooth, 2.4 GHz (Windows.Gaming.Input) | exact | yes |
-| Bluetooth headsets, earbuds, mice, keyboards | battery reported by Windows | exact | no |
+Controllers (PlayStation, Xbox, Switch, 8BitDo, GameSir, Flydigi), wireless headsets (HyperX, SteelSeries, Logitech,
+Corsair, Razer, Audeze, Sony INZONE, Jabra…), gaming mice and keyboards from 30+ brands, and anything Bluetooth that
+Windows knows the battery of. Not in the list? Use **Report a problem on GitHub** in the right-click menu.
 
-Devices seen once stay in the list, greyed out, after they are turned off.
-Bluetooth devices that are paired but not connected (earbuds in their case, for example) show as disconnected,
-not with the last battery level Windows remembers.
-Devices marked *tested* have been checked on real hardware. Most other gaming-mouse brands in the table have not been tested yet:
-if yours reads wrong, use **Report a problem on GitHub** in the right-click menu.
+<details>
+<summary><b>Full list</b></summary>
+
+<br>
+
+| Family | Connection |
+|---|---|
+| PlayStation DualSense (tested), DualSense Edge | USB, Bluetooth |
+| PlayStation DualShock 4 (tested) | USB, Bluetooth, Sony wireless adapter |
+| Xbox controllers | Xbox Wireless, Bluetooth (Windows.Gaming.Input) |
+| Nintendo Switch Pro Controller, Joy-Con | USB, Bluetooth |
+| HyperX Cloud III S Wireless (tested) | 2.4 GHz dongle |
+| SteelSeries, Logitech G, Corsair, Roccat… headsets | 2.4 GHz dongle, via [HeadsetControl](https://github.com/Sapd/HeadsetControl) |
+| Corsair wireless headsets, mice, keyboards (HS80, Virtuoso, Dark Core, K65 PLUS (tested)…) | Slipstream / 2.4 GHz receiver |
+| Any USB or wireless device that reports its battery the standard HID way | USB, 2.4 GHz |
+| Other wireless headsets (recognised by their USB or Windows audio name) | 2.4 GHz dongle |
+| Logitech wireless mice, keyboards and G headsets (G Pro X 2, G Pro Wireless, G502 X, G305, MX Master, MX Anywhere, G733, G435…) | Lightspeed / Bolt / Unifying receiver (HID++ 2.0) |
+| SteelSeries Aerox 3 / 5 / 9 Wireless, Prime Wireless, Prime Mini Wireless, Rival 3 Wireless, Rival 650 | 2.4 GHz, USB |
+| Razer wireless mice, keyboards, headsets | HyperSpeed dongle |
+| Razer BlackShark V2 HyperSpeed | 2.4 GHz dongle, USB cable |
+| Razer Nari Ultimate, Barracuda X (first dongle) | 2.4 GHz dongle |
+| Glorious Model O / D wireless, Lamzu, WLMouse, Hitscan | 2.4 GHz, USB |
+| HyperX Pulsefire Haste, Haste 2, Haste 2 Core / Mini, Dart | 2.4 GHz, USB |
+| Redragon, VXE / ATK R1, VXE MAD R / MAD R+ (tested), Attack Shark R11, Pulsar XS-1, G-Wolves, HECATE (Compx receivers) | 2.4 GHz |
+| ASUS ROG wireless mice (Keris, Harpe, Gladius, Chakram…), keyboards (Azoth, Falchion, Strix Scope), Pelta / Delta II headsets, Cetra Open | 2.4 GHz, Omni / SpeedNova receiver, USB |
+| Attack Shark, Ajazz, MonsGeek, Akko and other mice and keyboards on Rongyuan receivers | 2.4 GHz |
+| MSI VERSA 300 ELITE, Clutch GM31 | 2.4 GHz, USB |
+| BenQ ZOWIE EC-CW | 2.4 GHz, USB |
+| VAXEE 4K / 8K, ZYGEN NP-01S V2 | 2.4 GHz, USB |
+| Ninjutso Sora V2, Ten / Ten Air | 2.4 GHz, USB |
+| Endgame Gear OP1w 4k, XM2w 4k | 4K dongle |
+| NZXT Lift Elite | 2.4 GHz, USB |
+| Cooler Master MM712, MM731 | 2.4 GHz, USB |
+| VXE R1 NearLink | NearLink dongle, USB |
+| Pulsar X2 V3, X3, Feinmann F01 | 2.4 GHz, USB |
+| Finalmouse UltralightX, Starlight X | 2.4 GHz |
+| Keychron mice (Ultra-Link 8K, M5, M6, G6 HE, Nape Pro) | 2.4 GHz, USB |
+| MCHOSE V3 mice, K7 | 2.4 GHz, USB |
+| Darmoshark M3S Pro, WAIZOWL OGM | 2.4 GHz |
+| AULA F75 and other keyboards on the Compx 2.4 GHz receiver | 2.4 GHz |
+| HyperX Cloud Alpha Wireless, Cloud Flight, Cloud Stinger Wireless | 2.4 GHz dongle, via HeadsetControl |
+| Audeze Maxwell / Maxwell 2, Sony INZONE H5 / H9 II / Buds, Jabra Link 380 / 390, Razer BlackShark V2 Pro (PlayStation), Logitech ASTRO A50, G522, G PRO X 3, Sennheiser GSP 370, SteelSeries Arctis Nova | 2.4 GHz dongle, via HeadsetControl |
+| MCHOSE V9 Turbo / V9 Turbo+, V9 PRO, V9, S9 PRO, G9 PRO, X9 | 2.4 GHz |
+| VGN / VXE mice on their 2.4 GHz receivers (391D), VGN OMNISOUND headset | 2.4 GHz |
+| Flydigi Vader 5 Pro, Apex 5 | 2.4 GHz, USB |
+| GameSir Super Nova / NovaPro, Tarantula Pro | 2.4 GHz |
+| 8BitDo, GameSir, PowerA, Nacon controllers | Bluetooth, 2.4 GHz (Windows.Gaming.Input) |
+| Bluetooth headsets, earbuds, mice, keyboards | battery reported by Windows |
+
+*Tested* = checked on real hardware; most other niche brands are not yet.
+
+</details>
 
 ## FAQ
 
@@ -178,6 +190,17 @@ Bluetooth devices only show up if Windows itself shows their battery in *Setting
 
 Onyx asks Windows for the exact battery level of Xbox controllers. When Windows cannot give it (rare, older drivers),
 Onyx falls back to the old XInput reading, which only has four levels (empty, low, medium, full).
+
+</details>
+
+<details>
+<summary><b>Does my controller keep its light color on my phone or PS5?</b></summary>
+
+<br>
+
+No. DualSense and DualShock 4 controllers have no memory for the light: whatever they are connected to sets it, every
+time. On this PC, Onyx sends your color again every few seconds, so it stays even when Steam or a game changes it. On a
+phone, a console or another PC, that device picks the color and Onyx cannot reach it.
 
 </details>
 

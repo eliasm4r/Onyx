@@ -95,6 +95,8 @@ def q_hx(h, pid):
 KYS_CABLE = {0xF55E, 0xF58C, 0xF58F, 0xF506, 0xFB43, 0x1272, 0x103F}
 # VXE MAD R / MAD R+ (8K 1040, 1K 104D, câble 103F) et R1 SE (10C9) : même trame,
 # mais pas de question « souris reliée » (commande 03) ; endormie = tension (octets 8-9) à zéro
+VGN_DA = {0x1005, 0x101D, 0x102D, 0x1032, 0x1034, 0x1035, 0x1036, 0x1038, 0x1039,   # récepteurs VGN / VXE (391D), même trame
+          0x1A05, 0x1A1A, 0x1A2F, 0x1A30, 0x1A31, 0x1A32, 0x1A33}
 VXE = {0x1040: 'VXE MAD R', 0x104D: 'VXE MAD R', 0x103F: 'VXE MAD R', 0x10C9: 'VXE R1 SE'}
 
 
@@ -514,6 +516,57 @@ def q_rongyuan(h, pid):
     return out
 
 
+# ---------------------------------------------------------------- dongles « 55 65 01 » : MCHOSE V9 Turbo / V9 PRO (BLK), casque VGN OMNISOUND
+B55 = {(0x3837, 0x600A), (0x3837, 0x6009), (0x3837, 0x600D), (0x291D, 0x385D), (0x372E, 0x10BB)}
+B55_STATE = {2: False, 3: True, 4: True}                     # décharge, en charge, pleine ; 0x1A = éteint / en veille
+
+
+def parse_55(r, pid):
+    if r[:2] == [0x55, 0x0A] or r[:2] == [0x55, 0x65] and len(r) > 3 and r[3] == 0x1A and pid != 0x10BB:
+        return OFF
+    if pid == 0x10BB:                                        # OMNISOUND : pas d'octet d'état, réponse parfois sans numéro
+        v = r[2] if r[:2] == [0x55, 0x65] and len(r) > 2 else r[1] if r[0] == 0x65 else None
+        return (v, False) if v is not None and v <= 100 else None
+    if r[:2] == [0x55, 0x65] and len(r) > 3 and r[3] in B55_STATE and r[2] <= 100:
+        return r[2], B55_STATE[r[3]]
+    return None
+
+
+def q_55(h, pid):
+    r = _xfer(h, [0x55, 0x65, 0x01], lambda r: parse_55(r, pid) is not None)   # hidapi complète le rapport à sa taille
+    return parse_55(r, pid) if r else None
+
+
+# ---------------------------------------------------------------- Flydigi Vader 5 Pro (2401, rapport 0) / Apex 5 (2501, rapport 3)
+FLYDIGI = {0x2401: 0x00, 0x2501: 0x03}
+
+
+def parse_fd(r):
+    if r and r[0] in (0x03, 0x04) and r[1:3] == [0x5A, 0xA5]:
+        r = r[1:]
+    if r[:3] != [0x5A, 0xA5, 0x01] or len(r) < 12:
+        return None
+    lvl, st = r[11] & 0x0F, r[11] >> 4                       # niveau 0-5 ; état 0 décharge, 1 en charge, 2 pleine
+    return (100 if st == 2 else lvl * 20, st > 0) if st <= 2 and lvl <= 5 else None
+
+
+def q_flydigi(h, pid):
+    r = _xfer(h, [FLYDIGI[pid], 0x5A, 0xA5, 0x01, 0x02, 0x00], lambda r: parse_fd(r) is not None)
+    return parse_fd(r) if r else None
+
+
+# ---------------------------------------------------------------- GameSir Super Nova / NovaPro, Tarantula Pro (rapport 07 -> 06)
+def parse_gs(r):
+    if len(r) > 13 and r[0] == 0x06 and r[2:4] == [0x0A, 0x01] and r[1] >= 14:
+        return (None, True) if r[13] == 0xFF else (min(r[13], 100), False)   # 0xFF : en charge, niveau non donné
+    return None
+
+
+def q_gamesir(h, pid):
+    r = _xfer(h, [0x07, 0x03, 0x0A, 0x01] + [0] * 28, lambda r: parse_gs(r) is not None)
+    return parse_gs(r) if r else None
+
+
 # ---------------------------------------------------------------- table : (famille, type, test sur l'entrée hid.enumerate, requête)
 vp = lambda d: (d['vendor_id'], d['product_id'])
 NAMES = {**{(0x373B, p): (n, 'mouse') for p, n in VXE.items()}, **{(0x0B05, p): v[:2] for p, v in ROG.items()},
@@ -523,7 +576,12 @@ NAMES = {**{(0x373B, p): (n, 'mouse') for p, n in VXE.items()}, **{(0x0B05, p): 
          (0x04A5, 0x8006): ('ZOWIE EC-CW', 'mouse'), (0x3057, 0x1002): ('VAXEE wireless mouse', 'mouse'),
          (0x3057, 0x2002): ('VAXEE 8K Wireless', 'mouse'), (0x3057, 0x1011): ('ZYGEN NP-01S V2 Wireless', 'mouse'),
          (0x1915, 0xAE1C): ('Ninjutso Sora V2', 'mouse'), (0x1915, 0xAE11): ('Ninjutso Sora V2', 'mouse'),
-         (0x1E71, 0x2101): ('NZXT Lift Elite', 'mouse'), (0x1E71, 0x2129): ('NZXT Lift Elite', 'mouse')}
+         (0x1E71, 0x2101): ('NZXT Lift Elite', 'mouse'), (0x1E71, 0x2129): ('NZXT Lift Elite', 'mouse'),
+         (0x3837, 0x600A): ('MCHOSE V9 Turbo+', 'mouse'), (0x3837, 0x6009): ('MCHOSE V9 Turbo', 'mouse'),
+         (0x3837, 0x600D): ('MCHOSE V9 Turbo', 'mouse'), (0x291D, 0x385D): ('MCHOSE V9 PRO', 'mouse'),
+         (0x372E, 0x10BB): ('VGN OMNISOUND', 'headset'), (0x37D7, 0x2401): ('Flydigi Vader 5 Pro', 'xbox'),
+         (0x37D7, 0x2501): ('Flydigi Apex 5', 'xbox'), (0x3537, 0x103E): ('GameSir Super Nova', 'xbox'),
+         (0x3537, 0x100E): ('GameSir Super Nova', 'xbox'), (0x3537, 0x1050): ('GameSir Tarantula Pro', 'xbox')}
 vendor = lambda d: d['usage_page'] >= 0xFF00
 FAMILIES = [
     ('glorious', 'mouse', lambda d: d['vendor_id'] in G83_VIDS and (G83_VIDS[d['vendor_id']] is None or d['product_id'] in G83_VIDS[d['vendor_id']])
@@ -532,6 +590,7 @@ FAMILIES = [
                                    or vp(d) == (0x0951, 0x16E1)) and d['usage_page'] == 0xFF00, q_hx),
     ('kysona', 'mouse', lambda d: ((d['vendor_id'] in (0x3554, 0x35BB, 0x33E4) and d['product_id'] != 0xFA09)
                                    or vp(d) in {(0x3710, 0x5406), (0x3770, 0x0200), (0x373B, 0x1085), (0x373B, 0x1272)}
+                                   or d['vendor_id'] == 0x391D and d['product_id'] in VGN_DA
                                    or d['vendor_id'] == 0x373B and d['product_id'] in VXE) and vendor(d), q_kys),
     ('nearlink', 'mouse', lambda d: vp(d) in {(0x373B, 0x1216), (0x373B, 0x124C)} and d['usage_page'] == 0xFF05, q_nearlink),
     ('keychron', 'mouse', lambda d: d['vendor_id'] == 0x3434 and d['product_id'] in {0xD028, 0xD05A, 0xD048, 0xD049, 0xD09D, 0xD026}
@@ -555,6 +614,9 @@ FAMILIES = [
     ('nzxt', 'mouse', lambda d: vp(d) in {(0x1E71, 0x2101), (0x1E71, 0x2129)} and (d['usage_page'], d['usage']) == (0xFFCA, 1), q_nzxt),
     ('coolermaster', 'mouse', lambda d: vp(d) in {(0x2516, 0x01B7), (0x2516, 0x0169), (0x2516, 0x0167)} and d['interface_number'] == 3
                                         and d['usage_page'] == 0xFF0A, q_coolermaster),
+    ('b55', 'mouse', lambda d: vp(d) in B55 and (d['usage_page'], d['usage']) in {(0xFF90, 1), (0xFF82, 1), (0x000C, 1)}, q_55),
+    ('flydigi', 'xbox', lambda d: d['vendor_id'] == 0x37D7 and d['product_id'] in FLYDIGI and (d['usage_page'], d['usage']) == (0xFFA0, 1), q_flydigi),
+    ('gamesir', 'xbox', lambda d: vp(d) in {(0x3537, 0x103E), (0x3537, 0x100E), (0x3537, 0x1050)} and d['usage_page'] == 0xFFA0, q_gamesir),
     ('rongyuan', 'mouse', lambda d: vp(d) in RONGYUAN and d['interface_number'] == 2 and (d['usage_page'], d['usage']) == (0xFFFF, 2), q_rongyuan),
 ]
 
@@ -745,4 +807,18 @@ def self_test():
     logs = []
     assert scan(FakeHid, logs.append) == [(0x373B, 0x1040, 'VXE MAD R', 'mouse', 90, False, True, '')], scan(FakeHid, logs.append)
     assert logs.count('kysona 373b:1040') == 0                                    # FF02 répond avant les autres collections
+    # 55 65 01 : MCHOSE (état 2/3/4, 0x1A éteint), OMNISOUND (pas d'état, réponse avec ou sans numéro)
+    assert parse_55([0x55, 0x65, 0x28, 0x02] + [0] * 60, 0x385D) == (40, False)             # trame réelle : 40 %, décharge
+    assert parse_55([0x55, 0x65, 0x28, 0x03], 0x600A) == (40, True) and parse_55([0x55, 0x65, 0, 0x1A], 0x600A) == OFF
+    assert parse_55([0x55, 0x65, 0x28, 0x07], 0x600A) is None and parse_55([0x55, 0x0A], 0x385D) == OFF
+    assert parse_55([0x55, 0x65, 77], 0x10BB) == (77, False) and parse_55([0x65, 77], 0x10BB) == (77, False)
+    assert q_55(Fake(lambda b: [[0x55, 0x65, 0x50, 0x04]] if b[:3] == [0x55, 0x65, 0x01] else []), 0x600A) == (80, True)
+    # Flydigi : niveau 0-5 dans l'octet 11 (bas), état (haut) ; rapport 03 en tête sur l'Apex 5
+    fd = lambda b11: [0x5A, 0xA5, 0x01, 0, 0, 130, 1, 0, 0, 0, 0, b11]
+    assert parse_fd(fd(0x03)) == (60, False) and parse_fd(fd(0x14)) == (80, True) and parse_fd(fd(0x20)) == (100, True)
+    assert parse_fd([3] + fd(0x05)) == (100, False) and parse_fd(fd(0x07)) is None and parse_fd(fd(0x33)) is None
+    assert q_flydigi(Fake(lambda b: [[3] + fd(0x02)] if b[:4] == [3, 0x5A, 0xA5, 0x01] else []), 0x2501) == (40, False)
+    # GameSir : 96 % ; 0xFF = en charge sans niveau
+    gs = lambda v: [0x06, 14, 0x0A, 0x01] + [0] * 9 + [v] + [0] * 50
+    assert parse_gs(gs(96)) == (96, False) and parse_gs(gs(0xFF)) == (None, True) and parse_gs([0x06, 14, 0x0B, 1] + [0] * 60) is None
     print('vendors ok')

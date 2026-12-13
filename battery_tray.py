@@ -7,7 +7,7 @@ import pystray, webview
 import devices as D
 from PIL import Image, ImageDraw, ImageFont
 
-VERSION, REPO = '0.3.5', 'eliasm4r/Onyx'
+VERSION, REPO = '0.3.6', 'eliasm4r/Onyx'
 POLL_S, POLL_OPEN_S = 5, 2                           # relecture : panneau fermé / ouvert (lecture HID ~quelques ms)
 LOW = (255, 77, 125)
 WIDTH = 320                                          # largeur du panneau en px CSS
@@ -230,18 +230,13 @@ LOGO = Image.open(os.path.join(HERE, 'icon.ico')).convert('RGBA').resize((64, 64
 
 
 # ---------------------------------------------------------------- manettes : lumière, LEDs, vibrations
-sent = {}   # clé -> dernier réglage envoyé : on n'écrit à la manette que si ça change (ou à sa reconnexion)
 
 
 def apply_lights(devs):
     for d in devs:
         if not d['on'] or not d['pad']:
-            sent.pop(d['k'], None)                   # déconnectée : on renverra tout à la reconnexion
             continue
         cfg = settings['lights'].get(d['k'], {})
-        want = (d['light'], cfg.get('player'), cfg.get('mic'))
-        if sent.get(d['k']) == want:
-            continue
         kw = {}
         if d['light']:
             kw['light'] = tuple(bytes.fromhex(d['light'][1:]))
@@ -249,8 +244,8 @@ def apply_lights(devs):
             kw['player'] = int(cfg['player'])
         if cfg.get('mic') is not None:
             kw['mic'] = bool(cfg['mic'])
-        if not kw or IS_DEMO or D.pad_send(d['k'], **kw):   # rien de réglé : on laisse la manette telle quelle
-            sent[d['k']] = want
+        if kw and not IS_DEMO:                   # rien de réglé : on laisse la manette telle quelle
+            D.pad_send(d['k'], **kw)             # renvoyé à chaque tour : Steam ou un jeu remettent leur couleur sinon
 
 
 # ---------------------------------------------------------------- installation
