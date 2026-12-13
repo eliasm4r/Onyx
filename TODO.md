@@ -137,4 +137,5 @@ Constat : la DualSense / DualShock 4 ne garde aucune couleur en mémoire ; c'est
 - [x] **Sur le PC, avec Steam / un jeu** : lumière, LEDs joueur et LED micro renvoyées à chaque tour (5 s, 2 s panneau ouvert) au lieu d'une fois par connexion ; la vibration n'est pas touchée (son drapeau n'est pas mis) — **à tester sur la vraie manette** : clignotement si Steam renvoie aussi la sienne, ou petit fondu à chaque envoi
 - [x] **Téléphone / PS5 / autre PC** : impossible (pas de mémoire pour la lumière, micrologiciel signé par Sony) ; expliqué dans la FAQ du README (souris VXE MAD R+ 8K, clavier K65 PLUS) ; marqués *tested* dans le README / site
 - [x] README : « Supported devices » réduit à un paragraphe, tableau complet replié (« Full list ») ; `compat.py` le lit toujours
-- [ ] Release 0.3.6, Scoop, manifestes winget (soumission winget 0.3.6 : à faire par toi)
+- [x] Release 0.3.6, Scoop, manifestes winget
+- [ ] Soumettre winget 0.3.6 (après acceptation de la PR 0.3.5 #505429)
