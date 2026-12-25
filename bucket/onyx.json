@@ -1,10 +1,10 @@
 {
-    "version": "0.3.6",
+    "version": "0.3.7",
     "description": "Battery of your controllers, headsets, mice and Bluetooth devices in the Windows taskbar",
     "homepage": "https://github.com/eliasm4r/Onyx",
     "license": "GPL-3.0-only",
-    "url": "https://github.com/eliasm4r/Onyx/releases/download/v0.3.6/Onyx-Windows.exe#/Onyx.exe",
-    "hash": "3c1b05c9db5204da50cbcb14e5d149c27eec0ae9fb471a281317d76789572234",
+    "url": "https://github.com/eliasm4r/Onyx/releases/download/v0.3.7/Onyx-Windows.exe#/Onyx.exe",
+    "hash": "33c43652bba1f96bf8a95345b006f2372958cd298d0b2f60f141f0fa5587c652",
     "shortcuts": [
         [
             "Onyx.exe",
