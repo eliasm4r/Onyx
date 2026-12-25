@@ -95,7 +95,7 @@
 ## 9. Plus d'appareils de niche (2026-12-09)
 - [x] Lot 1 : ASUS ROG (souris, claviers, Omni / SpeedNova, Pelta, Delta II, Cetra Open), MSI VERSA 300 ELITE / GM31, ZOWIE EC-CW, VAXEE, Ninjutso Sora V2 / Ten, Endgame Gear 4k, NZXT Lift Elite, Cooler Master MM712 / MM731, récepteurs Rongyuan (Attack Shark, Ajazz, MonsGeek, Akko… 80 récepteurs) ; câble + dongle du même modèle = une ligne
 - [x] Lot 2 (protocoles de BatteryHub, GPL-3 comme Onyx) : MCHOSE V9 Turbo / V9 PRO (BLK `291D:385D`), casque VGN OMNISOUND (`55 65 01`), souris VGN / VXE sur récepteur `391D` (trame Kysona), Flydigi Vader 5 Pro / Apex 5, GameSir Super Nova / Tarantula Pro ; déjà lus par HeadsetControl 4.3 : Audeze Maxwell, Sony INZONE, Jabra, BlackShark V2 Pro, ASTRO A50 (ajoutés au README) — **non testé sur matériel**
-- [ ] Lot 2 restant : Areson (Redragon M913 / M915) et Fantech XD5 (requête et réponse sur deux collections HID : `scan()` n'en ouvre qu'une) ; Rapoo VT (rapports passifs : il faudrait garder le récepteur ouvert) ; 8BitDo Ultimate 2 (risque de doublon avec Windows.Gaming.Input) ; Turtle Beach Stealth 700 Gen 3 (RACE / CoAP, octets non documentés) ; Razer BlackShark V3, ZOWIE DW / U2, claviers Keychron (firmware modifié requis), NuPhy, Wobkey : protocole non publié
+- [ ] Lot 2 restant : Areson (Redragon M913 / M915) et Fantech XD5 (requête et réponse sur deux collections HID : `scan()` n'en ouvre qu'une) ; Rapoo VT (rapports passifs : il faudrait garder le récepteur ouvert) ; 8BitDo Ultimate 2 (risque de doublon avec Windows.Gaming.Input) ; Turtle Beach Stealth 700 Gen 3 (RACE / CoAP, octets non documentés) ; ZOWIE DW / U2, claviers Keychron (firmware modifié requis), Wobkey : protocole non publié
 - [x] Crédits : plus de section dans le README ni de mentions de projets dans le code ; seuls les avis obligatoires (modèles 3D CC BY, HeadsetControl, three.js, Inter) restent dans `NOTICE.txt`, livré avec l'exe
 - [x] Sortir la 0.3.2 (lot 1 + K65 PLUS + VXE MAD R+ + section 10) : release, bucket Scoop, manifestes winget
 
@@ -140,3 +140,22 @@ Constat : la DualSense / DualShock 4 ne garde aucune couleur en mémoire ; c'est
 - [x] Release 0.3.6, Scoop, manifestes winget
 - [x] Soumettre winget 0.3.6 : PR microsoft/winget-pkgs#505439 (la #505429 de la 0.3.5 reste ouverte, à fermer)
 - [x] Envoi winget automatique : `.github/workflows/winget.yml` soumet chaque nouveau dossier `winget/manifests/.../<version>` poussé sur main — **il faut le secret `WINGET_TOKEN`**
+- [ ] **Créer le secret `WINGET_TOKEN`** (sans lui l'envoi winget automatique échoue) : token classic sur https://github.com/settings/tokens/new, seulement `public_repo`, expiration la plus longue, puis `gh secret set WINGET_TOKEN -R eliasm4r/Onyx` et coller le token — à faire par toi
+- [ ] Fermer la PR winget 0.3.5 (#505429), remplacée par la #505439 — à faire par toi
+
+## 15. Frère : souris Logitech (récepteur `046d:c547`) absente ou « logi_device 14 % » (rapport 0.3.6 du 2026-12-21)
+- [x] **« logi_device 14 % » au lieu de 93 %** : une souris qui se réveille répond en retard, et sa réponse était prise pour celle de la question suivante ; Onyx lisait alors la longueur du nom (14 lettres) comme batterie, et gardait cette erreur jusqu'au redémarrage. Identifiant différent à chaque requête, identité gardée seulement si elle est complète. Reproduit avec une fausse souris (`logi_test`)
+- [x] **Souris absente** : chaque index vide du récepteur coûtait 1,5 s, soit 9 s par lecture (« running for 9 s, never finished »). Un seul essai court par index : 1,5 s en tout ; index muets réessayés toutes les 30 s
+- [x] Traduction `logi_device` manquante (6 langues)
+- [x] **Onyx bloquait l'arrêt de Windows** (`close blocked` puis « previous run ended without Quit ») : la fermeture de session est maintenant acceptée
+- [x] Lecteur bloqué plus de 20 s : reprend dès qu'il répond (avant : arrêté jusqu'au redémarrage, dernier % figé à l'écran)
+- [x] Souris Razer endormie : relue au tour suivant, plus 5 min d'attente ; canal Corsair muet : 1,2 s au lieu de 5 s ; clé Windows `Run` absente : plus de plantage au premier lancement ; rapport : erreurs non répétées, détail des appareils Logitech
+- [ ] **Frère : tester et renvoyer « Copier le rapport »** une minute après le lancement, souris et casque HS80 allumés (dans ce rapport le HS80 `1b1c:0a73` était éteint)
+- [x] Release 0.3.7, Scoop, manifestes winget
+
+## 16. Plus d'appareils, lot 3 (2026-12-25)
+- [x] **212 appareils décrits par des données** (`rules.json`, 51 protocoles, lus par `rules.py`) : HyperX Cloud II Core / III / Stinger / Flight, JBL Quantum, Razer BlackShark V3 / V3 Pro, Aerox 3 Gen 2, Arctis Nova Pro / GameBuds, souris ATK, ROCCAT Kone Air, claviers Cherry MX 3.0S, manettes GameSir Nova / Cyclone 3… Ajouter un appareil = ajouter une ligne de données — **non testé sur matériel**
+- [x] Écartés : `258A:002F` (son rapport 5 sert aussi au mode mise à jour du micrologiciel), claviers 8BitDo Retro 87
+- [x] HeadsetControl 4.3.0 -> 4.4.0 (Jabra Evolve3 75, ASTRO A20 X, EPOS H3PRO, Poly Voyager Focus 2, Moondrop GM01 Pro…)
+- [x] Logitech : « 0 % » pendant la charge = niveau inconnu, plus « vide » ; modèles qui ne donnent qu'un niveau (plein, bon, bas, critique) lus aussi
+- [ ] Suite possible : environ 600 autres règles demandent une écoute permanente, plusieurs canaux ou un port série ; vieilles souris Logitech Unifying (HID++ 1.0)

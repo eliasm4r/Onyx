@@ -2,8 +2,9 @@
 Chaque famille : match(d) sur hid.enumerate(), query(h, pid) -> (pct, en charge) | OFF (appareil éteint / en veille) | None.
 Une réponse n'est acceptée que si elle correspond exactement à la requête (écho, somme de contrôle)."""
 import time
+import rules
 
-OFF = 'off'
+OFF = rules.OFF
 
 
 def _drain(h):
@@ -618,6 +619,7 @@ FAMILIES = [
     ('flydigi', 'xbox', lambda d: d['vendor_id'] == 0x37D7 and d['product_id'] in FLYDIGI and (d['usage_page'], d['usage']) == (0xFFA0, 1), q_flydigi),
     ('gamesir', 'xbox', lambda d: vp(d) in {(0x3537, 0x103E), (0x3537, 0x100E), (0x3537, 0x1050)} and d['usage_page'] == 0xFFA0, q_gamesir),
     ('rongyuan', 'mouse', lambda d: vp(d) in RONGYUAN and d['interface_number'] == 2 and (d['usage_page'], d['usage']) == (0xFFFF, 2), q_rongyuan),
+    ('rules', 'other', lambda d: vp(d) in rules.DEVICES and bool(rules.variants(d)), rules.query),   # rules.json, en dernier
 ]
 
 
@@ -683,6 +685,9 @@ class Fake:
 
 
 def self_test():
+    rules.self_test()
+    assert not any(f[2](dict(vendor_id=v, product_id=p, usage_page=up, usage=u, interface_number=i, path=b''))
+                   for v, p in rules.DEVICES for f in FAMILIES[:-1] for up in (0xFF00, 0xFF01, 0xFF02, 0xFF05, 0xFF0A, 0xFFA0, 0xFFFF) for u in (1, 2) for i in range(4))   # pas deux lecteurs pour un appareil
     # Glorious / Lamzu : réveil puis réponse ; veille ; câble
     r83 = lambda st, chg, pct: [0, st, 0, 0, 0x02, 0, 0x83, chg, pct] + [0] * 56
     seq = iter([[r83(0xA0, 0, 0)], [r83(0xA1, 1, 64)]])

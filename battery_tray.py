@@ -7,7 +7,7 @@ import pystray, webview
 import devices as D
 from PIL import Image, ImageDraw, ImageFont
 
-VERSION, REPO = '0.3.6', 'eliasm4r/Onyx'
+VERSION, REPO = '0.3.7', 'eliasm4r/Onyx'
 POLL_S, POLL_OPEN_S = 5, 2                           # relecture : panneau fermé / ouvert (lecture HID ~quelques ms)
 LOW = (255, 77, 125)
 WIDTH = 320                                          # largeur du panneau en px CSS
@@ -334,7 +334,7 @@ def autostart_on(_=None):
 def set_autostart(on):
     if IS_DEMO:
         return
-    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
+    with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
         if on:
             winreg.SetValueEx(k, APP, 0, winreg.REG_SZ, launch_cmd())
         else:
@@ -405,7 +405,7 @@ def shortcut_setup(exe=None, lnk=None, key=APP_KEY):
 
 
 def first_run_setup():
-    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:   # ancien nom de l'appli
+    with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:   # ancien nom de l'appli
         try:
             winreg.DeleteValue(k, 'BatteryTray')
         except FileNotFoundError:
@@ -996,6 +996,7 @@ class Panel:
         self._hwnd = window.native.Handle.ToInt64()                       # pas FindWindow : une autre instance peut avoir le même titre
         ex = u32.GetWindowLongPtrW(self._hwnd, -20)                       # GWL_EXSTYLE
         u32.SetWindowLongPtrW(self._hwnd, -20, (ex | 0x80) & ~0x40000)    # TOOLWINDOW, pas APPWINDOW : hors barre des tâches
+        window.native.FormClosing += on_session_end                       # après celui de pywebview, qui a déjà refusé la fermeture
         corner = ctypes.c_int(2)                                          # DWMWCP_ROUND : coins arrondis Windows 11
         ctypes.windll.dwmapi.DwmSetWindowAttribute(self._hwnd, 33, ctypes.byref(corner), 4)
 
@@ -1282,11 +1283,18 @@ def main():
         start_crash_guard()
     log(f'start {VERSION}')
     webview.start(startup_update if panel._updating else poll_loop, http_server=True)
-    if not stopping.is_set():                        # fenêtre détruite sans Quitter (WebView2 tombé…) : Onyx revient
+    if not stopping.is_set() and not u32.GetSystemMetrics(0x2000):   # SM_SHUTTINGDOWN ; fenêtre détruite sans Quitter (WebView2 tombé…) : Onyx revient
         log('window gone without Quit')
         if getattr(sys, 'frozen', False) and time.time() - STARTED > 60:   # pas de boucle si ça casse dès le lancement
             relaunch(sys.executable, '--startup')
     os._exit(0)                                      # on ne laisse aucun fil traîner
+
+
+def on_session_end(_sender, args):
+    """Arrêt de Windows : on laisse faire. Refuser (comme pour une fermeture ordinaire) bloquait l'extinction du PC."""
+    if int(args.CloseReason) == 1:                   # CloseReason.WindowsShutDown
+        args.Cancel = False
+        log('Windows is closing the session: quit')
 
 
 def on_closing():
@@ -1325,9 +1333,9 @@ def self_test():
         shutil.rmtree(d, ignore_errors=True)
     for pct, chg, light in ((5, False, False), (72, True, True), (100, False, False)):
         assert pct_icon(pct, chg, 20, light).getbbox()                # quelque chose est dessiné
-    assert any(p[:3] == LOW[:3] for p in pct_icon(5, False, 20, False).getdata())          # sous le seuil : rouge
-    assert not any(p[:3] == LOW[:3] for p in pct_icon(80, False, 20, False).getdata())
-    assert any(p[:3] == (108, 203, 95) for p in pct_icon(50, True, 20, False).getdata())   # trait de charge
+    assert any(p[:3] == LOW[:3] for p in pct_icon(5, False, 20, False).get_flattened_data())          # sous le seuil : rouge
+    assert not any(p[:3] == LOW[:3] for p in pct_icon(80, False, 20, False).get_flattened_data())
+    assert any(p[:3] == (108, 203, 95) for p in pct_icon(50, True, 20, False).get_flattened_data())   # trait de charge
     settings = dict(DEFAULTS(), _gone=True)          # _gone : le test n'écrit jamais le vrai fichier de réglages
     settings['lang'] = 'fr'
     for code, s in I18N.items():                       # même jeu de clés dans toutes les langues

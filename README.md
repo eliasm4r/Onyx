@@ -112,7 +112,7 @@ settings, then quits; delete `Onyx.exe` afterwards.
 ## Supported devices
 
 Controllers (PlayStation, Xbox, Switch, 8BitDo, GameSir, Flydigi), wireless headsets (HyperX, SteelSeries, Logitech,
-Corsair, Razer, Audeze, Sony INZONE, Jabra…), gaming mice and keyboards from 30+ brands, and anything Bluetooth that
+Corsair, Razer, JBL Quantum, Audeze, Sony INZONE, Jabra…), gaming mice and keyboards from 30+ brands, and anything Bluetooth that
 Windows knows the battery of. Not in the list? Use **Report a problem on GitHub** in the right-click menu.
 
 <details>
@@ -157,6 +157,17 @@ Windows knows the battery of. Not in the list? Use **Report a problem on GitHub*
 | AULA F75 and other keyboards on the Compx 2.4 GHz receiver | 2.4 GHz |
 | HyperX Cloud Alpha Wireless, Cloud Flight, Cloud Stinger Wireless | 2.4 GHz dongle, via HeadsetControl |
 | Audeze Maxwell / Maxwell 2, Sony INZONE H5 / H9 II / Buds, Jabra Link 380 / 390, Razer BlackShark V2 Pro (PlayStation), Logitech ASTRO A50, G522, G PRO X 3, Sennheiser GSP 370, SteelSeries Arctis Nova | 2.4 GHz dongle, via HeadsetControl |
+| HyperX Cloud II Core, Cloud III, Cloud Stinger 2 / 3 / Core, Cloud Flight / Flight S, Cloud Core Wireless | 2.4 GHz dongle |
+| JBL Quantum 350, 360, 520, 600, 610, 650, 800, 810, 850, 910, 950 (and X versions) | 2.4 GHz dongle |
+| Razer BlackShark V3, V3 Pro (PC, Xbox, PlayStation), Barracuda X Chroma | 2.4 GHz dongle |
+| SteelSeries Aerox 3 Wireless Gen 2, Rival Pro, Arctis Nova Pro Wireless / Omni, Arctis GameBuds X | 2.4 GHz, USB |
+| Fractal Scape headset | 2.4 GHz dongle |
+| ATK mice (Zero and about 100 receivers and cables) | 2.4 GHz, USB |
+| ROCCAT Kone Pro Air, Kone XP Air | 2.4 GHz, USB |
+| CHERRY MX 3.0S Wireless, MX-LP 2.1 Compact Wireless, NuPhy WH80, Attack Shark X98, AJAZZ AK820 Max Plus, AK992 keyboards | 2.4 GHz, USB |
+| DAREU A950 Wing, Zenith Pro, Royal Kludge MG6 Pro, Sprime PM1, Darmoshark M3 Pro, Machenike L7, MCHOSE G3 V2, Akko Dash V9, AULA SC580 mice | 2.4 GHz, USB |
+| GameSir Nova, Nova Vision, T3XS, N3S, Cyclone 3 | 2.4 GHz, USB |
+| Jabra Evolve2 65 Flex, Evolve3 75, EPOS H3PRO Hybrid, ASTRO A20 X, Poly Voyager Focus 2, Moondrop GM01 Pro | USB dongle, via HeadsetControl |
 | MCHOSE V9 Turbo / V9 Turbo+, V9 PRO, V9, S9 PRO, G9 PRO, X9 | 2.4 GHz |
 | VGN / VXE mice on their 2.4 GHz receivers (391D), VGN OMNISOUND headset | 2.4 GHz |
 | Flydigi Vader 5 Pro, Apex 5 | 2.4 GHz, USB |

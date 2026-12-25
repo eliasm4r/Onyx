@@ -2,7 +2,7 @@
 {k: id stable, type: ps5|ps4|xbox|switch|headset|mouse|keyboard|earbuds|other, name, link, pct, chg, on, hours, ...}
 pct peut valoir None (appareil trouvé mais batterie illisible). Un nom ou une liaison qui commence par @ est une clé de traduction.
 Une source qui plante ne casse jamais les autres (voir scan())."""
-import ctypes, json, os, re, subprocess, sys, threading, time, traceback, uuid, winreg, zlib
+import ctypes, json, os, re, subprocess, sys, threading, time, traceback, types, uuid, winreg, zlib
 from ctypes import wintypes
 import hid
 
@@ -31,6 +31,14 @@ hid.enumerate, hid.device = _locked_enumerate, _Device   # vendors.py passe auss
 import vendors
 
 LOG = []   # dernières erreurs, pour le rapport de diagnostic
+
+
+def note(msg):
+    """Une fois, pas à chaque tour : sinon la même erreur répétée chasse toutes les autres du rapport."""
+    if msg not in LOG:
+        LOG.append(msg)
+
+
 HERE = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__)))
 NO_WINDOW = 0x08000000
 
@@ -552,7 +560,10 @@ def _bragi_get(h, target, prop, timeout=300, numbered=True):
         if not h.read(64, 1):                        # 1 ms : read(…, 0) attendrait indéfiniment
             break
     h.write(bytes([0x02, target, 0x02, prop]).ljust(64, b'\0') if numbered else bytes([0x00, target, 0x02, prop]).ljust(65, b'\0'))
+    end = time.time() + 2 * timeout                  # en tout, pas par lecture : un casque éteint prenait 5 s par canal
     for _ in range(8):
+        if time.time() > end:
+            break
         r = h.read(64, timeout)
         if r:
             _bragi_last[0] = bytes(r[:12]).hex(' ')
@@ -622,14 +633,12 @@ def read_corsair():
                 b = corsair_battery(h, kind_ == 'headset') if kind == 'bragi' else corsair_void_battery(h)
                 answered = True
             except OSError:
-                LOG.append(f'corsair {pid:04x} {kind}: {sys.exc_info()[1]!r}')
+                note(f'corsair {pid:04x} {kind}: {sys.exc_info()[1]!r}')
             finally:
                 h.close()
             if b:
                 break
-            msg = f'corsair {pid:04x} {kind}: no battery, last reply {_bragi_last[0] if kind == "bragi" else "-"}'
-            if msg not in LOG:                       # une fois, pas à chaque scan
-                LOG.append(msg)
+            note(f'corsair {pid:04x} {kind}: no battery, last reply {_bragi_last[0] if kind == "bragi" else "-"}')
             _bragi_last[0] = None
         if not answered:
             continue
@@ -1126,49 +1135,55 @@ def read_bluetooth():
 
 # ---------------------------------------------------------------- Logitech sans fil (HID++ 2.0)
 LOGI = 0x046D
-SWID = 0x0B
-_logi_cache = {}   # (path, index) -> (nom, type, features) ou None si rien à cet index
+_swid = [0]
+_logi_cache = {}   # (path, index) -> (nom, type, features), ou heure du dernier essai sans réponse
+LOGI_RETRY_S = 30  # index muet (aucun appareil, ou souris en veille) : réessayé toutes les 30 s
 
 
-def _hidpp(h, idx, feat, fn, *params):
-    """Requête HID++ longue (0x11) ; renvoie les paramètres de la réponse ou None."""
-    h.write(bytes([0x11, idx, feat, (fn << 4) | SWID, *params]).ljust(20, b'\0'))
-    end = time.time() + .25
+def _hidpp(h, idx, feat, fn, *params, timeout=.5):
+    """Requête HID++ longue (0x11) ; renvoie les paramètres de la réponse, b'' si l'appareil la refuse, None s'il se tait.
+    L'identifiant logiciel change à chaque requête : une souris qui se réveille répond en retard, et sa réponse serait
+    prise pour celle de la question suivante (0.3.6 : longueur du nom lue comme batterie, « logi_device 14 % »)."""
+    _swid[0] = _swid[0] % 15 + 1                     # 1 à 15 : 0 est réservé aux notifications
+    call = (fn << 4) | _swid[0]
+    h.write(bytes([0x11, idx, feat, call, *params]).ljust(20, b'\0'))
+    end = time.time() + timeout
     while time.time() < end:
-        r = h.read(20, 100)
-        if not r or r[1] != idx:
+        r = h.read(20, 50)
+        if not r or len(r) < 5 or r[1] != idx:
             continue
-        if r[0] == 0x10 and r[2] == 0x8F:                # HID++ 1.0 : appareil absent / éteint
+        if r[2] == 0x8F and r[3] == feat and r[4] == call:   # HID++ 1.0 : appareil absent / éteint
             return None
-        if r[0] == 0x11 and r[2] == 0xFF and r[3] == feat:   # erreur HID++ 2.0
-            return None
-        if r[0] == 0x11 and r[2] == feat and r[3] == (fn << 4) | SWID:
+        if r[0] == 0x11 and r[2] == 0xFF and r[3] == feat and r[4] == call:   # erreur HID++ 2.0
+            return b''
+        if r[0] == 0x11 and r[2] == feat and r[3] == call:
             return bytes(r[4:])
     return None
 
 
-def _feature(h, idx, fid):
-    p = _hidpp(h, idx, 0, 0, fid >> 8, fid & 0xFF)
-    return p[0] if p and p[0] else None
-
-
 def _logi_identify(h, idx):
-    feats = {f: _feature(h, idx, f) for f in (0x0005, 0x1004, 0x1000, 0x1001, 0x1F20)}
-    if not any(feats[f] for f in (0x1004, 0x1000, 0x1001, 0x1F20)):
+    """(nom, type, features) ; None si rien à cet index ou si une seule réponse manque : jamais d'identité à moitié lue."""
+    ping = _hidpp(h, idx, 0, 1, 0, 0, 0x5A, timeout=.25)   # un seul essai court par index vide, au lieu de cinq
+    if not ping or ping[2] != 0x5A:
         return None
+    feats = {}
+    for f in (0x0005, 0x1004, 0x1000, 0x1001, 0x1F20):
+        p = _hidpp(h, idx, 0, 0, f >> 8, f & 0xFF)
+        if p is None:
+            return None
+        feats[f] = p[0] if p else 0                  # 0 : l'appareil n'a pas cette fonction
     name, kind = '@logi_device', 'other'
     if feats[0x0005]:
-        n = _hidpp(h, idx, feats[0x0005], 0)
-        chars = b''
-        while n and len(chars) < n[0]:
+        n, t, chars = _hidpp(h, idx, feats[0x0005], 0), _hidpp(h, idx, feats[0x0005], 2), b''
+        if not n or not t:
+            return None
+        while len(chars) < n[0]:
             part = _hidpp(h, idx, feats[0x0005], 1, len(chars))
             if not part:
-                break
+                return None
             chars += part[:n[0] - len(chars)]
         name = chars.decode('utf-8', 'replace').strip('\0 ') or name
-        t = _hidpp(h, idx, feats[0x0005], 2)
-        if t:
-            kind = {0: 'keyboard', 2: 'keyboard', 3: 'mouse', 4: 'mouse', 5: 'mouse', 8: 'headset'}.get(t[0], 'other')
+        kind = {0: 'keyboard', 2: 'keyboard', 3: 'mouse', 4: 'mouse', 5: 'mouse', 8: 'headset'}.get(t[0], 'other')
     return name, kind, feats
 
 
@@ -1188,9 +1203,10 @@ def volt_pct(mv):
 def parse_logi_battery(feats, reply_1004=None, reply_1000=None, reply_1001=None, reply_1f20=None):
     """Réponses des fonctions batterie -> (pct, en_charge) ou None."""
     if reply_1004:      # UNIFIED_BATTERY.get_status : [%, niveau, état charge, alim externe]
-        return reply_1004[0], reply_1004[2] in (1, 2, 3)
+        pct = reply_1004[0] or {8: 90, 4: 50, 2: 20, 1: 5}.get(reply_1004[1])   # 0 : modèle qui ne donne qu'un niveau (plein, bon, bas, critique)
+        return pct, reply_1004[2] in (1, 2, 3)
     if reply_1000:      # BATTERY_STATUS : [%, prochain niveau, état]
-        return reply_1000[0], reply_1000[2] in (1, 2, 3, 4)
+        return reply_1000[0] or None, reply_1000[2] in (1, 2, 3, 4)   # 0 : inconnu (souvent en charge), pas « vide »
     if reply_1001:      # BATTERY_VOLTAGE : tension mV (gros-boutiste) ; LiPo ~3,5 V vide -> 4,1 V plein
         return volt_pct((reply_1001[0] << 8) | reply_1001[1]), bool(reply_1001[2] & 0x80)
     if reply_1f20:      # ADC_MEASUREMENT (casques) : tension mV + drapeaux ; bit 0 = casque actif, bit 1 = en charge
@@ -1210,11 +1226,13 @@ def read_logitech():
             h.open_path(d['path'])
             for idx in (0xFF, 1, 2, 3, 4, 5, 6):
                 key = (d['path'], idx)
-                if key not in _logi_cache or (_logi_cache[key] is None and time.time() % 60 < 5):   # réessaie les index vides ~1 fois/min
-                    _logi_cache[key] = _logi_identify(h, idx)
-                info = _logi_cache[key]
-                if not info:
-                    continue
+                info = _logi_cache.get(key, 0)
+                if not isinstance(info, tuple):
+                    if time.time() - info < LOGI_RETRY_S:
+                        continue
+                    info = _logi_cache[key] = _logi_identify(h, idx) or time.time()
+                    if not isinstance(info, tuple):
+                        continue
                 name, kind, f = info
                 b = parse_logi_battery(f,
                                        _hidpp(h, idx, f[0x1004], 1) if f[0x1004] else None,
@@ -1262,7 +1280,7 @@ def _razer_query(h, cls, cmd, tid):
 def read_razer():
     out, done = [], set()
     for d in hid.enumerate(RAZER):
-        if d['interface_number'] not in (0, -1) or d['product_id'] in done:
+        if d['interface_number'] not in (0, -1) or d['product_id'] in done or (RAZER, d['product_id']) in vendors.rules.DEVICES:   # BlackShark V3… : rules.json
             continue
         path = d['path']
         tid, last = _razer_cache.get(path, (0, 0))
@@ -1284,9 +1302,11 @@ def read_razer():
                     done.add(d['product_id'])
                     break
             else:
-                _razer_cache[path] = (None, time.time())
+                if not tid:                              # déjà lue une fois : elle dort, on réessaie au prochain tour
+                    _razer_cache[path] = (None, time.time())
         except OSError:
-            _razer_cache[path] = (None, time.time())
+            if not tid:
+                _razer_cache[path] = (None, time.time())
         finally:
             h.close()
     return out
@@ -1294,8 +1314,8 @@ def read_razer():
 
 # ---------------------------------------------------------------- marques de niche (vendors.py)
 def read_vendors():
-    return [dev(f'v:{vid:04x}:{pid:04x}' + (f':{sub}' if sub else ''), kind, name, '@24ghz', pct, chg, on=on, usb=(vid, pid))
-            for vid, pid, name, kind, pct, chg, on, sub in vendors.scan(hid, lambda m: LOG.append(m))]
+    return [dev(f'v:{vid:04x}:{pid:04x}' + (f':{sub}' if sub else ''), kind, name, 'USB' if vendors.rules.wired(vid, pid) else '@24ghz', pct, chg, on=on, usb=(vid, pid))
+            for vid, pid, name, kind, pct, chg, on, sub in vendors.scan(hid, note)]
 
 
 # ---------------------------------------------------------------- tout
@@ -1315,6 +1335,7 @@ def _start(key, fn):
             LOG.append(traceback.format_exc())
             res = []
         _slow[key] = (time.time(), res)
+        _dead.discard(key)                           # bloquée mais finalement revenue : la source reprend du service
     t = threading.Thread(target=run, daemon=True, name=getattr(key, '__name__', str(key)))
     t.started = time.time()
     _jobs[key] = t
@@ -1341,7 +1362,8 @@ def _watch(keys):
                 LOG.append(f'stuck: read_generic on {_generic_at[0]!r}, skipped from now on')
             else:
                 _dead.add(k)
-                LOG.append(f'stuck: {job.name}, disabled until restart')
+                _slow.pop(k, None)                   # sinon son dernier % resterait affiché comme s'il était à jour
+                LOG.append(f'stuck: {job.name}, paused until it answers')
 
 
 def scan():
@@ -1364,7 +1386,9 @@ def scan():
         LOG.append(traceback.format_exc())
     del LOG[:-20]
     hc_usb = {d['usb'] for d in out if d['k'].startswith('hc:')}   # casque Corsair déjà lu par HeadsetControl : pas de doublon
-    out = [d for d in out if not (d['k'].startswith(('corsair:', 'logi:')) and d.get('usb') in hc_usb)]   # Logitech G : idem
+    out = [d for d in out if not (d['k'].startswith(('corsair:', 'logi:', 'v:')) and d.get('usb') in hc_usb)]   # Logitech G : idem
+    v_usb = {d['usb'] for d in out if d['k'].startswith('v:') and d['pct'] is not None}
+    out = [d for d in out if not (d['k'].startswith('xbox:') and d.get('usb') in v_usb)]   # GameSir, Flydigi : leur dongle est plus précis que Windows
     if any(d['type'] == 'xbox' for d in out):            # manette Xbox vue en XInput : pas de doublon Bluetooth
         out = [d for d in out if not (d['k'].startswith('bt:') and d['type'] == 'xbox')]
     return out
@@ -1380,6 +1404,8 @@ def status():
         out.append(f"{key.__name__}: {st}, " + (f"{len(res)} device(s) {now - t:.0f} s ago" if t else 'never finished'))
     if _generic_at[0]:
         out.append(f'read_generic last opened {_generic_at[0]!r}')
+    out += [f'logitech index {i}: {v[0]}, {v[1]}, ' + ' '.join(f'{f:04x}={n}' for f, n in v[2].items())
+            for (_, i), v in list(_logi_cache.items()) if isinstance(v, tuple)]
     return out + [f'blackshark {x}' for x in BS_TRACE[-6:]]
 
 
@@ -1395,6 +1421,54 @@ def hid_summary():
         lines.append(f"{d['vendor_id']:04x}:{d['product_id']:04x}  if{d['interface_number']}  page {d['usage_page']:04x}  "
                      f"{d['manufacturer_string'] or ''} {d['product_string'] or ''}".rstrip() + (f'  (audio: {audio})' if audio else ''))
     return lines
+
+
+def logi_test():
+    """Souris Logitech derrière un récepteur, réveillée à différents moments : le bon nom et le bon %, ou rien. Jamais autre chose."""
+    global time
+    name, now = b'PRO X Wireless', [1000.0]
+    def sleep(s): now[0] += s
+    class FakeLogi:
+        def __init__(s): s.q = []
+        def open_path(s, p): pass
+        def close(s): pass
+        def write(s, b):
+            _, i, feat, fn = b[:4]
+            if i != 1:                                   # les autres index sont vides
+                return
+            if feat == 0:
+                r = [{0x0005: 3, 0x1004: 4}.get(b[4] << 8 | b[5], 0)] if fn >> 4 == 0 else [4, 2, b[6]]
+            elif feat == 3:
+                r = {0: [len(name)], 1: list(name[b[4]:b[4] + 16]), 2: [3]}[fn >> 4]
+            else:
+                r = [93, 8, 0]
+            s.q.append((max(time.time(), wake), bytes([0x11, i, feat, fn] + r).ljust(20, b'\0')))
+        def read(s, n, t):
+            assert t, 'read(…, 0) bloque sur un vrai appareil sans rapport en attente'
+            if s.q and s.q[0][0] <= time.time() + t / 1000:
+                time.sleep(max(0, s.q[0][0] - now[0]))
+                return list(s.q.pop(0)[1])
+            time.sleep(t / 1000)
+            return []
+    real, _logi_cache_saved = (hid.device, hid.enumerate), dict(_logi_cache)
+    real_time, time = time, types.SimpleNamespace(time=lambda: now[0], sleep=sleep)   # horloge simulée : le test n'attend pas
+    hid.device, hid.enumerate = FakeLogi, lambda *a: [dict(path=b'p', usage_page=0xFF00, usage=2, product_id=0xC547)]
+    good = [('logi:PRO X Wireless:1', 'mouse', 93)]
+    try:
+        for late in [i / 20 for i in range(60)]:
+            _logi_cache.clear()
+            t0 = time.time()
+            wake = t0 + late
+            got = [(d['k'], d['type'], d['pct']) for d in read_logitech()]
+            assert got == good if not late else got in ([], good), (late, got)
+            assert time.time() - t0 < 3.5, 'plus long que WAIT_S : la souris manque au premier tour'
+        now[0] = wake + 1
+        _logi_cache[b'p', 1] = 0                         # le délai de 30 s est passé, elle est réveillée
+        assert [(d['k'], d['type'], d['pct']) for d in read_logitech()] == good
+    finally:
+        time, (hid.device, hid.enumerate) = real_time, real
+        _logi_cache.clear()
+        _logi_cache.update(_logi_cache_saved)
 
 
 def self_test():
@@ -1433,9 +1507,11 @@ def self_test():
     assert parse_ds4(b) == (75, False, 'Bluetooth')
     assert parse_logi_battery({}, reply_1004=bytes([64, 4, 1, 1])) == (64, True)
     assert parse_logi_battery({}, reply_1000=bytes([30, 20, 0])) == (30, False)
+    assert parse_logi_battery({}, reply_1000=bytes([0, 0, 1])) == (None, True) and parse_logi_battery({}, reply_1004=bytes([0, 4, 0, 0])) == (50, False)
     assert parse_logi_battery({}, reply_1001=bytes([0x0F, 0xA0, 0x00])) == (81, False)   # 4000 mV
     assert parse_logi_battery({}, reply_1f20=bytes([0x0F, 0x1F, 0x03])) == (62, True)    # 3871 mV, actif, en charge
     assert parse_logi_battery({}, reply_1f20=bytes([0x0F, 0x1F, 0x00])) is None          # casque inactif
+    logi_test()
     assert volt_pct(4300) == 100 and volt_pct(3400) == 0 and volt_pct(3811) == 50
     assert bt_type('WH-1000XM4 Hands-Free', None) == 'headset'
     assert bt_type('MX Master 3', None) == 'mouse'
@@ -1594,9 +1670,12 @@ def self_test():
     scan()
     assert hang in _dead and any('stuck' in m for m in LOG)
     gate.set()
+    end = time.time() + 2
+    while hang in _dead and time.time() < end:
+        time.sleep(.01)
+    assert hang not in _dead                         # elle a fini par répondre : plus abandonnée
     SOURCES[:], WAIT_S, STUCK_S = saved[0], saved[2], saved[3]
     EVERY.update(saved[1])
-    _dead.discard(hang)
     _jobs.pop(hang, None); _jobs.pop(ok_src, None); _slow.pop(hang, None); _slow.pop(ok_src, None)
     del LOG[:]
     # la lecture standard laisse les appareils des lecteurs dédiés et les canaux propriétaires
